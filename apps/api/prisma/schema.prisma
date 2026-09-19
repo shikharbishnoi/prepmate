@@ -1,0 +1,13 @@
+// Prisma Schema — PrepMate
+// Models will be added in subsequent tasks. This file only configures the
+// datasource (PostgreSQL) and the client generator for now.
+
+generator client {
+  provider = "prisma-client-js"
+  output   = "./generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}

@@ -1,0 +1,10 @@
+node_modules
+dist
+build
+.next
+out
+coverage
+apps/api/prisma/generated
+package-lock.json
+*.min.js
+*.min.css
