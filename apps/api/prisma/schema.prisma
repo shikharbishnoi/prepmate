@@ -1,6 +1,10 @@
 // Prisma Schema — PrepMate
 // Models will be added in subsequent tasks. This file only configures the
 // datasource (PostgreSQL) and the client generator for now.
+//
+// NOTE (Prisma 7): The database URL is no longer specified here.
+// It lives in prisma.config.ts (for CLI tools like migrate/validate)
+// and is passed to PrismaClient at runtime via the adapter or constructor.
 
 generator client {
   provider = "prisma-client-js"
@@ -9,5 +13,4 @@ generator client {
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }

@@ -6,5 +6,6 @@ out
 coverage
 apps/api/prisma/generated
 package-lock.json
+next-env.d.ts
 *.min.js
 *.min.css
