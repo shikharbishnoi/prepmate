@@ -1,0 +1,60 @@
+### Study Flow End-to-End Tests
+# Requires the "REST Client" extension in VS Code.
+# Click "Send Request" above each block sequentially.
+
+@baseUrl = http://localhost:3001
+
+### 1. Register a new user
+# @name register
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "password": "mypassword123",
+  "name": "Jane Doe"
+}
+
+### 2. Login (sets the JWT variable for subsequent requests)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "student@example.com",
+  "password": "mypassword123"
+}
+
+### 3. Save the token
+@jwt = {{login.response.body.access_token}}
+
+### 4. Fetch all skills to find a skillId
+GET {{baseUrl}}/skills
+Authorization: Bearer {{jwt}}
+
+### 5. Fetch topics for a specific skill (assuming skillId 1 exists)
+GET {{baseUrl}}/skills/1/topics
+Authorization: Bearer {{jwt}}
+
+### 6. Enroll in a Topic (assuming topicId 1 exists)
+POST {{baseUrl}}/study/enroll/1
+Authorization: Bearer {{jwt}}
+
+### 7. Check Due Topics (Topic 1 should appear here immediately after enrollment)
+GET {{baseUrl}}/study/due
+Authorization: Bearer {{jwt}}
+
+### 8. Submit a Review (Grade 4 = Good)
+# This will calculate the next interval and push nextDueAt into the future.
+POST {{baseUrl}}/study/reviews
+Content-Type: application/json
+Authorization: Bearer {{jwt}}
+
+{
+  "topicId": 1,
+  "grade": 4
+}
+
+### 9. Check Due Topics Again (Topic 1 should no longer be due)
+GET {{baseUrl}}/study/due
+Authorization: Bearer {{jwt}}

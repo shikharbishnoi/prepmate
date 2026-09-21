@@ -1,0 +1,60 @@
+# PrepMate Architecture Overview
+
+This document outlines the architectural decisions, structure, and boundaries of the PrepMate learning platform.
+
+## 1. Monorepo Structure
+
+We use **Turborepo** to manage our codebase as a monorepo, promoting code sharing and strict domain boundaries.
+
+### Workspaces
+
+- `apps/web`: The Next.js frontend application (App Router). Handles user interface and client-side state.
+- `apps/api`: The NestJS REST backend. Handles HTTP routing, authentication, and database access.
+- `packages/core`: A framework-agnostic TypeScript library containing pure business logic (like the SM-2 algorithm).
+
+### Why this structure?
+
+By isolating core logic in `packages/core`, we ensure that critical domain rules can be tested purely without the overhead of HTTP frameworks or database connections. The `api` simply imports and coordinates these pure functions.
+
+---
+
+## 2. Technology Stack
+
+- **Backend Framework:** NestJS (Node.js) with native ECMAScript Modules (ESM).
+- **Database:** PostgreSQL.
+- **ORM:** Prisma 7 with the `@prisma/adapter-pg` driver adapter for connection pooling.
+- **Authentication:** Custom JWT-based authentication using `@nestjs/jwt` and `bcrypt`.
+- **Testing:** Vitest (for both unit and e2e testing).
+- **Frontend Framework:** Next.js (React).
+
+---
+
+## 3. Database Schema
+
+The database is designed around strict relational constraints.
+
+### Core Entities
+
+- **User:** The authenticated student.
+- **Skill:** A top-level learning domain (e.g., "Spanish", "Git", "React").
+- **Topic:** A specific concept within a skill (e.g., "Present Tense Verbs"). Topics are ordered by `difficultyTier` and `orderIndex`.
+- **Item:** Specific content blocks (theory or practical exercises) attached to a Topic.
+
+### Learning & State Tracking
+
+- **TopicSelection:** Tracks which topics a user has explicitly enrolled in.
+- **ReviewState:** The heart of the spaced repetition engine. Stores the SM-2 metrics (`easeFactor`, `intervalDays`, `successfulRecalls`, `inRetryLoop`, `nextDueAt`) for a specific User-Topic pair.
+
+### Evaluation (Future)
+
+- **InterviewSession / InterviewQuestion:** Separate from standard topics. Used for dynamic, AI-graded mock interviews based on rubrics.
+
+---
+
+## 4. Authentication Flow
+
+We avoid bloated middleware like Passport in favor of a lean, custom implementation.
+
+1. **Login/Register:** Validates credentials and issues a signed JSON Web Token (JWT). The payload contains the user's ID (`sub`).
+2. **JwtAuthGuard:** A custom NestJS Guard intercepts protected routes, extracts the Bearer token, verifies it, and attaches the payload to `request.user`.
+3. **@CurrentUser Decorator:** Route controllers use this parameter decorator to cleanly inject the user's ID into the method scope, ensuring database queries are strictly scoped to the authenticated user.
