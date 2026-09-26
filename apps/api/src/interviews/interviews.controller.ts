@@ -1,0 +1,40 @@
+import { Controller, Post, Body, Param, UseGuards, ParseIntPipe } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
+import { InterviewsService } from './interviews.service.js';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
+import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import { StartSessionDto, SubmitResponseDto } from './dto/interview.dto.js';
+
+@ApiTags('Interviews')
+@ApiBearerAuth()
+@UseGuards(JwtAuthGuard)
+@Controller('interviews')
+export class InterviewsController {
+  constructor(private readonly interviewsService: InterviewsService) {}
+
+  @Post('start')
+  @ApiOperation({ summary: 'Start a new mock interview session' })
+  @ApiBody({ type: StartSessionDto })
+  startSession(@CurrentUser() user: any, @Body() body: StartSessionDto) {
+    return this.interviewsService.startSession(user.sub, body.skillIds);
+  }
+
+  @Post(':sessionId/submit-response')
+  @ApiOperation({ summary: 'Submit a transcribed response for an interview question' })
+  @ApiBody({ type: SubmitResponseDto })
+  submitResponse(
+    @CurrentUser() user: any,
+    @Param('sessionId', ParseIntPipe) sessionId: number,
+    @Body() body: SubmitResponseDto,
+  ) {
+    return this.interviewsService.submitResponse(user.sub, sessionId, body);
+  }
+
+  @Post(':sessionId/complete')
+  @ApiOperation({
+    summary: 'Complete an in-progress interview session and calculate the final score',
+  })
+  completeSession(@CurrentUser() user: any, @Param('sessionId', ParseIntPipe) sessionId: number) {
+    return this.interviewsService.completeSession(user.sub, sessionId);
+  }
+}

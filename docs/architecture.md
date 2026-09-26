@@ -46,10 +46,10 @@ The database is designed around strict relational constraints.
 - **ReviewState:** The heart of the spaced repetition engine. Stores the SM-2 metrics (`easeFactor`, `intervalDays`, `successfulRecalls`, `inRetryLoop`, `nextDueAt`) for a specific User-Topic pair.
 - **Note on Grading:** We use "Self-Assessed Grading" for practical items. The student grades their own recall (0-5) which directly feeds the SM-2 engine's algorithm (as outlined in ADR 001).
 
-### Evaluation (Future)
+### Evaluation
 
 - **QuizSubmission:** Tracks scores for end-of-topic or end-of-skill quizzes.
-- **InterviewSession / InterviewQuestion:** Separate from standard topics. Used for dynamic, AI-graded mock interviews based on rubrics.
+- **InterviewSession / InterviewQuestion:** Separate from standard topics. Used for dynamic, AI-graded mock interviews based on rubrics. Note: While the schema maps a session to a single primary `skillId`, the API dynamically supports fetching questions across multiple skills during the session.
 
 ---
 

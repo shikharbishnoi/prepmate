@@ -16,3 +16,13 @@ Local Development: `http://localhost:3001`
 > ```
 >
 > Then navigate to **http://localhost:3001/api** in your browser.
+
+## High-Level Overviews
+
+### Interviews (`/interviews`)
+
+Manages AI-driven mock interview sessions.
+
+- `POST /interviews/start`: Initiates a new session for a given set of skills and returns randomly selected questions.
+- `POST /interviews/:sessionId/submit-response`: Submits an LLM-graded transcript for a specific question within the session.
+- `POST /interviews/:sessionId/complete`: Closes the session and calculates the final average score.

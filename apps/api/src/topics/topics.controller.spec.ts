@@ -2,6 +2,7 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { TopicsController } from './topics.controller.js';
 import { TopicsService } from './topics.service.js';
+import { JwtService } from '@nestjs/jwt';
 
 describe('TopicsController', () => {
   let controller: TopicsController;
@@ -15,7 +16,10 @@ describe('TopicsController', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       controllers: [TopicsController],
-      providers: [{ provide: TopicsService, useValue: mockTopicsService }],
+      providers: [
+        { provide: TopicsService, useValue: mockTopicsService },
+        { provide: JwtService, useValue: {} },
+      ],
     }).compile();
 
     controller = module.get<TopicsController>(TopicsController);
