@@ -34,10 +34,11 @@ By isolating core logic in `packages/core`, we ensure that critical domain rules
 - **State & Data Fetching:**
   - **Zustand:** For global synchronous state (e.g., Authentication session).
   - **TanStack Query (React Query):** For managing asynchronous server state, caching, and background refetching.
+    - **Custom Hook Pattern:** We abstract all API calls into custom hooks (e.g., `useDueTopics`, `useSubmitReview`). Mutations use `queryClient.invalidateQueries()` on success to seamlessly refresh the UI without requiring page reloads.
   - **Axios:** API client configured with global interceptors for JWT injection and 401 handling.
 - **UI & Styling:**
   - **Tailwind CSS v4:** For atomic, utility-first styling.
-  - **shadcn/ui (Radix Primitives):** Unstyled, accessible component primitives combined with Tailwind for a premium, highly customizable design system (unlike monolithic libraries).
+  - **shadcn/ui (Radix Primitives):** Unstyled, accessible component primitives combined with Tailwind for a premium, highly customizable design system.
   - **react-hook-form + Zod:** For performant form state management and strict runtime validation.
 
 ---
