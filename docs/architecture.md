@@ -20,12 +20,25 @@ By isolating core logic in `packages/core`, we ensure that critical domain rules
 
 ## 2. Technology Stack
 
-- **Backend Framework:** NestJS (Node.js) with native ECMAScript Modules (ESM).
+### Backend (`apps/api` & `packages/core`)
+
+- **Framework:** NestJS (Node.js) with native ECMAScript Modules (ESM).
 - **Database:** PostgreSQL.
 - **ORM:** Prisma 7 with the `@prisma/adapter-pg` driver adapter for connection pooling.
 - **Authentication:** Custom JWT-based authentication using `@nestjs/jwt` and `bcrypt`.
 - **Testing:** Vitest (for both unit and e2e testing).
-- **Frontend Framework:** Next.js (React).
+
+### Frontend (`apps/web`)
+
+- **Framework:** Next.js 15 (React 19) using the App Router.
+- **State & Data Fetching:**
+  - **Zustand:** For global synchronous state (e.g., Authentication session).
+  - **TanStack Query (React Query):** For managing asynchronous server state, caching, and background refetching.
+  - **Axios:** API client configured with global interceptors for JWT injection and 401 handling.
+- **UI & Styling:**
+  - **Tailwind CSS v4:** For atomic, utility-first styling.
+  - **shadcn/ui (Radix Primitives):** Unstyled, accessible component primitives combined with Tailwind for a premium, highly customizable design system (unlike monolithic libraries).
+  - **react-hook-form + Zod:** For performant form state management and strict runtime validation.
 
 ---
 
