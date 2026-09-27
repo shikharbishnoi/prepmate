@@ -56,6 +56,11 @@ The database is designed around strict relational constraints.
 
 ### Learning & State Tracking
 
+The learning loop is strictly divided into two phases:
+
+1. **Acquisition (Learn Page):** Users read the foundational Markdown `lessonText` and practice via interactive sandboxes (`ItemType.PRACTICAL`). At this stage, they are not yet enrolled.
+2. **Retention (Study Dashboard):** Once the user explicitly completes the lesson, they are enrolled in the topic, triggering the creation of a `ReviewState`. This unlocks the topic for daily SM-2 spaced repetition (flashcards).
+
 - **TopicSelection:** Tracks which topics a user has explicitly enrolled in.
 - **ReviewState:** The heart of the spaced repetition engine. Stores the SM-2 metrics (`easeFactor`, `intervalDays`, `successfulRecalls`, `inRetryLoop`, `nextDueAt`) for a specific User-Topic pair.
 - **Note on Grading:** We use "Self-Assessed Grading" for practical items. The student grades their own recall (0-5) which directly feeds the SM-2 engine's algorithm (as outlined in ADR 001).

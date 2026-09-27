@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useAuthStore } from '@web/store/auth-store';
-import { useDueTopics, useSkills, useTopics, useEnroll } from '@web/hooks/use-study';
+import { useDueTopics, useSkills, useTopics } from '@web/hooks/use-study';
 import {
   Card,
   CardHeader,
@@ -27,17 +27,8 @@ export default function StudyDashboard() {
 
   const { data: dueTopics, isLoading: loadingDue } = useDueTopics();
   const { data: skills, isLoading: loadingSkills } = useSkills();
-  const enrollMutation = useEnroll();
-
   const [selectedSkillId, setSelectedSkillId] = useState<number | null>(null);
   const { data: topics, isLoading: loadingTopics } = useTopics(selectedSkillId);
-
-  const handleEnroll = (topicId: number) => {
-    enrollMutation.mutate(topicId, {
-      onSuccess: () => toast.success('Successfully enrolled!'),
-      onError: () => toast.error('Failed to enroll. You may already be enrolled.'),
-    });
-  };
 
   if (!isAuthenticated) return null;
 
@@ -118,12 +109,8 @@ export default function StudyDashboard() {
                         <CardTitle className="text-lg">{topic.title}</CardTitle>
                         <CardDescription>{topic.description}</CardDescription>
                       </div>
-                      <Button
-                        variant="secondary"
-                        onClick={() => handleEnroll(topic.id)}
-                        disabled={enrollMutation.isPending}
-                      >
-                        Enroll
+                      <Button variant="secondary" onClick={() => router.push(`/learn/${topic.id}`)}>
+                        Start Lesson
                       </Button>
                     </CardHeader>
                   </Card>
