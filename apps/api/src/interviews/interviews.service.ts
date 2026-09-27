@@ -13,6 +13,44 @@ export interface SubmitResponseParams {
 export class InterviewsService {
   constructor(private prisma: PrismaService) {}
 
+  async getSession(userId: number, sessionId: number) {
+    const session = await this.prisma.interviewSession.findUnique({
+      where: { id: sessionId },
+      include: {
+        interviewResponses: {
+          include: {
+            question: true,
+          },
+        },
+      },
+    });
+
+    if (!session || session.userId !== userId) {
+      throw new NotFoundException('Interview session not found');
+    }
+
+    const answeredQuestionIds = session.interviewResponses.map((r) => r.interviewQuestionId);
+
+    // Fetch remaining random questions to fulfill a 3-question quota if needed
+    const remainingNeeded = Math.max(0, 3 - answeredQuestionIds.length);
+    let pendingQuestions: any[] = [];
+
+    if (remainingNeeded > 0 && session.status === InterviewStatus.IN_PROGRESS) {
+      const allMatching = await this.prisma.interviewQuestion.findMany({
+        where: {
+          skillId: session.skillId,
+          id: { notIn: answeredQuestionIds },
+        },
+      });
+      pendingQuestions = allMatching.sort(() => 0.5 - Math.random()).slice(0, remainingNeeded);
+    }
+
+    return {
+      session,
+      pendingQuestions,
+    };
+  }
+
   async startSession(userId: number, skillIds: number[]) {
     if (!skillIds || skillIds.length === 0) {
       throw new BadRequestException('At least one skillId is required to start a session');

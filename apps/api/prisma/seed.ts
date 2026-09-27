@@ -215,6 +215,99 @@ setCount(prev => prev + 1);
     ],
   });
 
+  // ---------------------------------------------------------------------------
+  // 3. Interview Questions
+  // ---------------------------------------------------------------------------
+  await prisma.interviewQuestion.createMany({
+    data: [
+      {
+        skillId: jsSkill.id,
+        tier: 1,
+        promptText: 'Explain the difference between let, const, and var. When would you use each?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'let is block scoped',
+            'const is block scoped and cannot be reassigned',
+            'var is function scoped and hoisted',
+            'Modern best practice is const by default, let when needed, var never',
+          ],
+          commonPitfalls: [
+            'Saying const makes objects immutable',
+            'Forgetting hoisting behavior of var',
+          ],
+        }),
+      },
+      {
+        skillId: jsSkill.id,
+        tier: 2,
+        promptText: 'What is a closure in JavaScript? Give an example of a practical use case.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Function retaining access to its lexical scope even after outer function returns',
+            'Data privacy/encapsulation',
+            'Function factories',
+            'Event handlers',
+          ],
+          commonPitfalls: [
+            'Confusing closures with callbacks',
+            'Not mentioning scope or lexical environment',
+          ],
+        }),
+      },
+      {
+        skillId: jsSkill.id,
+        tier: 2,
+        promptText: 'Explain the concept of "hoisting" in JavaScript.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Variables and function declarations moved to top of scope before execution',
+            'var is initialized to undefined',
+            'let/const are hoisted but remain in Temporal Dead Zone (TDZ)',
+            'Functions are fully hoisted',
+          ],
+          commonPitfalls: [
+            'Saying variables are physically moved in code',
+            'Thinking let/const are not hoisted at all',
+          ],
+        }),
+      },
+      {
+        skillId: reactSkill.id,
+        tier: 1,
+        promptText:
+          "Why shouldn't you mutate React state directly? (e.g., this.state.count = 1 or state.count = 1)",
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'React relies on state immutability to detect changes',
+            'Direct mutation bypasses the setState/useState updater and prevents re-rendering',
+            'Breaks pure component optimizations',
+          ],
+          commonPitfalls: [
+            "Saying it throws an error (it doesn't, it just silently fails to render)",
+          ],
+        }),
+      },
+      {
+        skillId: reactSkill.id,
+        tier: 2,
+        promptText:
+          'Explain the dependency array in the useEffect hook. What happens if you omit it?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Controls when the effect runs by comparing previous values to current',
+            'Empty array [] runs only on mount/unmount',
+            'Omitting it runs the effect after EVERY render',
+            'Putting variables in it runs the effect when those variables change',
+          ],
+          commonPitfalls: [
+            'Forgetting that objects/arrays as dependencies cause infinite loops if recreated',
+            'Omitting it vs empty array distinction',
+          ],
+        }),
+      },
+    ],
+  });
+
   console.log('Database seeded successfully!');
 }
 

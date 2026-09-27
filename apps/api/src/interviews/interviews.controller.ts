@@ -1,4 +1,4 @@
-import { Controller, Post, Body, Param, UseGuards, ParseIntPipe } from '@nestjs/common';
+import { Controller, Post, Get, Body, Param, UseGuards, ParseIntPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiBody } from '@nestjs/swagger';
 import { InterviewsService } from './interviews.service.js';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard.js';
@@ -11,6 +11,12 @@ import { StartSessionDto, SubmitResponseDto } from './dto/interview.dto.js';
 @Controller('interviews')
 export class InterviewsController {
   constructor(private readonly interviewsService: InterviewsService) {}
+
+  @Get(':sessionId')
+  @ApiOperation({ summary: 'Get an interview session with its responses and pending questions' })
+  getSession(@CurrentUser() user: any, @Param('sessionId', ParseIntPipe) sessionId: number) {
+    return this.interviewsService.getSession(user.sub, sessionId);
+  }
 
   @Post('start')
   @ApiOperation({ summary: 'Start a new mock interview session' })

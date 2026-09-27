@@ -53,3 +53,12 @@ We maintain a strict architectural split between server state and client state.
 
 - **Forms:** We use `react-hook-form` for performant, uncontrolled form state management (preventing unnecessary re-renders on every keystroke).
 - **Validation:** Forms are tightly coupled with **Zod** schema validation via `@hookform/resolvers`. This guarantees strict, type-safe runtime validation for things like Login and Registration payloads before they ever hit the Axios client.
+
+## 7. Web Speech API Integration (Mock Interviews)
+
+The Mock Interview Simulator (`/interviews/[sessionId]`) heavily relies on the browser's native `SpeechRecognition` API (and `webkitSpeechRecognition`).
+
+- **State Management:** The recognition instance is stored in a `useRef` to maintain stability across React renders without causing infinite loops. The transcript itself is tracked in `useState`, updated live via the `onresult` event handler.
+- **Permissions:** The UI gracefully catches `onerror` events (like `not-allowed`) to detect denied microphone permissions and alert the user.
+- **Fallback Support:** On component mount, we perform feature detection. If the Speech API is unsupported (e.g., Firefox without flags), the UI gracefully degrades to a standard `<textarea>` input, ensuring all users can still practice.
+- **Self Assessment (ADR 002):** Once recording stops, the UI reveals the `expectedRubric` for the current question. The user grades their own transcript (0-5) before submitting the response to the backend.
