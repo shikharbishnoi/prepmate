@@ -18,7 +18,7 @@ import {
   CardFooter,
 } from '@web/components/ui/card';
 import { Button } from '@web/components/ui/button';
-import { Mic, MicOff, CheckCircle2, AlertCircle } from 'lucide-react';
+import { Mic, MicOff, CheckCircle2, AlertCircle, Volume2 } from 'lucide-react';
 import { Label } from '@web/components/ui/label';
 
 // Type definitions for SpeechRecognition API
@@ -58,6 +58,8 @@ export default function ActiveSessionPage({ params }: { params: Promise<{ sessio
 
   // Recognition ref to persist across renders
   const recognitionRef = useRef<any>(null);
+  const lastSpokenRef = useRef<string>('');
+  const timeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -96,8 +98,71 @@ export default function ActiveSessionPage({ params }: { params: Promise<{ sessio
       } else {
         setSpeechSupported(false);
       }
+
+      // Force voices to load so TTS doesn't fall back to robotic defaults
+      if (window.speechSynthesis) {
+        window.speechSynthesis.getVoices();
+        window.speechSynthesis.onvoiceschanged = () => {
+          window.speechSynthesis.getVoices();
+        };
+      }
     }
   }, []);
+
+  const sessionQuestions = data?.sessionQuestions || [];
+
+  // TTS Auto-play effect
+  const playAudio = (text: string, delay: number = 0, isManual: boolean = false) => {
+    if (typeof window !== 'undefined' && window.speechSynthesis) {
+      if (!isManual && lastSpokenRef.current === text) return; // Prevent duplicate auto-plays on re-render
+
+      window.speechSynthesis.cancel(); // Clear any existing queued speech
+      const utterance = new SpeechSynthesisUtterance(text);
+      utterance.lang = 'en-US';
+      utterance.rate = 0.95; // Slightly slower for better comprehension
+
+      const voices = window.speechSynthesis.getVoices();
+      if (voices.length > 0) {
+        // Prioritize specific high-quality voices
+        const preferredVoice =
+          voices.find((v: any) => v.name === 'Google UK English Female') ||
+          voices.find((v: any) => v.name === 'Google US English') ||
+          voices.find((v: any) => v.name === 'Daniel') ||
+          voices.find((v: any) => v.name === 'Samantha') ||
+          voices.find((v: any) => v.name === 'Alex') ||
+          voices.find((v: any) => v.lang.startsWith('en') && v.name.includes('Premium')) ||
+          voices.find((v: any) => v.lang.startsWith('en'));
+
+        if (preferredVoice) utterance.voice = preferredVoice;
+      }
+
+      lastSpokenRef.current = text;
+
+      if (delay > 0) {
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        timeoutRef.current = setTimeout(() => {
+          window.speechSynthesis.speak(utterance);
+        }, delay);
+      } else {
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        window.speechSynthesis.speak(utterance);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (data?.session?.status === 'IN_PROGRESS' && sessionQuestions[currentQuestionIndex]) {
+      const textToRead = sessionQuestions[currentQuestionIndex].promptText;
+      playAudio(textToRead, 500, false);
+    }
+
+    return () => {
+      if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [currentQuestionIndex, data?.session?.status, sessionQuestions]);
 
   if (!isAuthenticated) return null;
   if (isLoading) return <div className="p-12 text-center">Loading session...</div>;
@@ -111,8 +176,7 @@ export default function ActiveSessionPage({ params }: { params: Promise<{ sessio
     );
   }
 
-  const pendingQuestions = data.pendingQuestions || [];
-  const currentQuestion = pendingQuestions[currentQuestionIndex];
+  const currentQuestion = sessionQuestions[currentQuestionIndex];
 
   if (!currentQuestion) {
     return (
@@ -168,7 +232,7 @@ export default function ActiveSessionPage({ params }: { params: Promise<{ sessio
           setSelfScore(null);
 
           // Advance or Complete
-          if (currentQuestionIndex + 1 < pendingQuestions.length) {
+          if (currentQuestionIndex + 1 < sessionQuestions.length) {
             setCurrentQuestionIndex((prev) => prev + 1);
           } else {
             handleComplete();
@@ -205,7 +269,7 @@ export default function ActiveSessionPage({ params }: { params: Promise<{ sessio
         <div>
           <h2 className="text-2xl font-bold tracking-tight">Active Interview</h2>
           <p className="text-muted-foreground text-sm">
-            Question {currentQuestionIndex + 1} of {pendingQuestions.length}
+            Question {currentQuestionIndex + 1} of {sessionQuestions.length}
           </p>
         </div>
         <div className="text-sm font-semibold px-3 py-1 bg-primary/10 text-primary rounded-full uppercase tracking-wider">
@@ -214,9 +278,20 @@ export default function ActiveSessionPage({ params }: { params: Promise<{ sessio
       </div>
 
       {/* The Prompt */}
-      <Card className="border-2 shadow-sm">
-        <CardHeader className="bg-muted/30">
-          <CardTitle className="text-xl leading-relaxed">{currentQuestion.promptText}</CardTitle>
+      <Card className="border-2 shadow-sm relative overflow-hidden">
+        <CardHeader className="bg-muted/30 pb-4">
+          <div className="flex items-start justify-between gap-4">
+            <CardTitle className="text-xl leading-relaxed">{currentQuestion.promptText}</CardTitle>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="shrink-0 rounded-full text-muted-foreground hover:text-primary"
+              onClick={() => playAudio(currentQuestion.promptText, 0, true)}
+              title="Replay Audio"
+            >
+              <Volume2 className="h-5 w-5" />
+            </Button>
+          </div>
         </CardHeader>
 
         <CardContent className="pt-6 space-y-6">

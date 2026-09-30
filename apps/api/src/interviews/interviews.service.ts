@@ -18,6 +18,7 @@ export class InterviewsService {
       where: { id: sessionId },
       include: {
         interviewResponses: {
+          orderBy: { id: 'asc' },
           include: {
             question: true,
           },
@@ -30,6 +31,7 @@ export class InterviewsService {
     }
 
     const answeredQuestionIds = session.interviewResponses.map((r) => r.interviewQuestionId);
+    const answeredQuestions = session.interviewResponses.map((r) => r.question);
 
     // Fetch remaining random questions to fulfill a 3-question quota if needed
     const remainingNeeded = Math.max(0, 3 - answeredQuestionIds.length);
@@ -41,13 +43,16 @@ export class InterviewsService {
           skillId: session.skillId,
           id: { notIn: answeredQuestionIds },
         },
+        orderBy: { id: 'asc' },
       });
-      pendingQuestions = allMatching.sort(() => 0.5 - Math.random()).slice(0, remainingNeeded);
+      pendingQuestions = allMatching.slice(0, remainingNeeded);
     }
+
+    const sessionQuestions = [...answeredQuestions, ...pendingQuestions];
 
     return {
       session,
-      pendingQuestions,
+      sessionQuestions,
     };
   }
 
