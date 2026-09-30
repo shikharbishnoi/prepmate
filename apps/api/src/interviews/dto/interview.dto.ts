@@ -22,13 +22,14 @@ export class SubmitResponseDto {
   })
   transcript!: string;
 
-  @ApiProperty({
-    description: 'The score given by the LLM grader (0-5)',
+  @ApiPropertyOptional({
+    description:
+      'The self-assessed score (0-5). Omit in Simulator Mode — the AI evaluator sets this.',
     example: 4,
     minimum: 0,
     maximum: 5,
   })
-  score!: number;
+  score?: number;
 
   @ApiPropertyOptional({
     description: 'Additional feedback or hints from the LLM',

@@ -59,7 +59,11 @@ The learning loop is strictly divided into two phases:
 ### Evaluation
 
 - **QuizSubmission:** Tracks scores for end-of-topic or end-of-skill quizzes.
-- **InterviewSession / InterviewQuestion:** Separate from standard topics. Used for dynamic, AI-graded mock interviews based on rubrics. Note: While the schema maps a session to a single primary `skillId`, the API dynamically supports fetching questions across multiple skills during the session.
+- **InterviewSession / InterviewQuestion:** Separate from standard topics. Used for dynamic mock interviews. The platform supports two grading models:
+  1. **Self-Assessment:** Users practice out loud and self-grade (0-5) against a frontend rubric.
+  2. **Simulator Mode (AI-Evaluated):** Users submit transcript-only responses. A dedicated `/evaluate-and-complete` backend endpoint passes the entire session to a generative LLM (Google Gemini 3.8 Flash, with automatic fallbacks to 3.5/3.1) configured with `responseMimeType: "application/json"`. The LLM holistically evaluates the responses, providing structured scores and `feedbackNotes` which are saved back to the database.
+
+  Note: While the schema maps a session to a single primary `skillId`, the API dynamically supports fetching questions across multiple skills during the session.
 
 ---
 

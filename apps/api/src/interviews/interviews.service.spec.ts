@@ -21,6 +21,7 @@ describe('InterviewsService', () => {
       interviewResponse: {
         create: vi.fn(),
         findMany: vi.fn(),
+        update: vi.fn(),
       },
     };
 
@@ -165,6 +166,100 @@ describe('InterviewsService', () => {
           overallScore: 0, // Fallback if no valid scores exist
         }),
       });
+    });
+  });
+
+  describe('evaluateAndComplete', () => {
+    it('should throw NotFoundException if session not found or wrong user', async () => {
+      vi.mocked(prisma.interviewSession.findUnique).mockResolvedValue(null);
+      await expect(service.evaluateAndComplete(1, 99)).rejects.toThrow(NotFoundException);
+    });
+
+    it('should throw BadRequestException if session is already COMPLETED', async () => {
+      vi.mocked(prisma.interviewSession.findUnique).mockResolvedValue({
+        id: 99,
+        userId: 1,
+        status: 'COMPLETED',
+        interviewResponses: [],
+      } as any);
+      await expect(service.evaluateAndComplete(1, 99)).rejects.toThrow(BadRequestException);
+    });
+
+    it('should call the LLM, update each response, and complete the session', async () => {
+      const mockResponses = [
+        {
+          id: 10,
+          interviewQuestionId: 1,
+          transcript: 'A closure retains scope.',
+          question: { promptText: 'What is a closure?' },
+        },
+        {
+          id: 11,
+          interviewQuestionId: 2,
+          transcript: 'I am not sure...',
+          question: { promptText: 'Explain hoisting.' },
+        },
+      ];
+
+      vi.mocked(prisma.interviewSession.findUnique).mockResolvedValue({
+        id: 99,
+        userId: 1,
+        status: 'IN_PROGRESS',
+        interviewResponses: mockResponses,
+      } as any);
+
+      // Mock Gemini returning a clean JSON array string
+      const mockLlmResult = JSON.stringify([
+        { responseId: 10, score: 5, feedbackNotes: 'Excellent answer on closures.' },
+        { responseId: 11, score: 1, feedbackNotes: 'Needs to review hoisting concepts.' },
+      ]);
+
+      vi.mocked(prisma.interviewResponse.update).mockResolvedValue({} as any);
+      vi.mocked(prisma.interviewSession.update).mockResolvedValue({
+        id: 99,
+        status: 'COMPLETED',
+        overallScore: 3,
+      } as any);
+
+      // Provide the mock generateContent via the injected geminiModel
+      const mockGenerateContent = vi.fn().mockResolvedValue({
+        response: { text: () => mockLlmResult },
+      });
+      (service as any).geminiModel = { generateContent: mockGenerateContent };
+
+      const result = await service.evaluateAndComplete(1, 99);
+
+      expect(mockGenerateContent).toHaveBeenCalledTimes(1);
+      expect(prisma.interviewResponse.update).toHaveBeenCalledTimes(2);
+      expect(prisma.interviewResponse.update).toHaveBeenCalledWith({
+        where: { id: 10 },
+        data: { score: 5, feedbackNotes: 'Excellent answer on closures.' },
+      });
+      expect(prisma.interviewSession.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: 99 },
+          data: expect.objectContaining({ status: 'COMPLETED' }),
+        }),
+      );
+      expect(result.overallScore).toBe(3);
+    });
+
+    it('should throw if the LLM returns malformed JSON', async () => {
+      vi.mocked(prisma.interviewSession.findUnique).mockResolvedValue({
+        id: 99,
+        userId: 1,
+        status: 'IN_PROGRESS',
+        interviewResponses: [
+          { id: 10, transcript: 'some answer', question: { promptText: 'some question' } },
+        ],
+      } as any);
+
+      const mockGenerateContent = vi.fn().mockResolvedValue({
+        response: { text: () => 'This is not JSON at all!' },
+      });
+      (service as any).geminiModel = { generateContent: mockGenerateContent };
+
+      await expect(service.evaluateAndComplete(1, 99)).rejects.toThrow();
     });
   });
 });

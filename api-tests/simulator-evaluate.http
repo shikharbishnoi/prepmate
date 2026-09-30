@@ -1,0 +1,64 @@
+### Simulator Mode — AI Evaluate & Complete Flow
+# Tests the full Simulator Mode: transcript-only submission → Gemini AI evaluation
+# Requires the "REST Client" extension in VS Code.
+# IMPORTANT: Ensure GEMINI_API_KEY is set in your environment before running.
+
+@baseUrl = http://localhost:3001
+
+### 1. Login (use existing user or register first via interview-flow.http)
+# @name login
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "interviewee@example.com",
+  "password": "mypassword123"
+}
+
+### 2. Save the token
+@jwt = {{login.response.body.access_token}}
+
+
+### 3. Start a Simulator Mode Interview Session (Skill ID 1 = JavaScript)
+# @name startInterview
+POST {{baseUrl}}/interviews/start
+Content-Type: application/json
+Authorization: Bearer {{jwt}}
+
+{
+  "skillIds": [1]
+}
+
+### 4. Save Session and Question IDs
+@sessionId = {{startInterview.response.body.sessionId}}
+@q1Id = {{startInterview.response.body.questions[0].id}}
+@q2Id = {{startInterview.response.body.questions[1].id}}
+
+
+### 5. Submit First Transcript (Simulator Mode — NO score field)
+POST {{baseUrl}}/interviews/{{sessionId}}/submit-response
+Content-Type: application/json
+Authorization: Bearer {{jwt}}
+
+{
+  "interviewQuestionId": {{q1Id}},
+  "transcript": "A closure is a function that retains access to its lexical scope even after the outer function has returned. This is useful for data encapsulation and creating function factories."
+}
+
+### 6. Submit Second Transcript (Simulator Mode — NO score field)
+POST {{baseUrl}}/interviews/{{sessionId}}/submit-response
+Content-Type: application/json
+Authorization: Bearer {{jwt}}
+
+{
+  "interviewQuestionId": {{q2Id}},
+  "transcript": "I think hoisting means variables go to the top. I'm not sure about let and const."
+}
+
+
+### 7. Trigger AI Evaluation (the star of the show!)
+# This calls Gemini 1.5 Flash, which evaluates both transcripts holistically,
+# scores them 0-5, writes feedback to the DB, and marks the session COMPLETED.
+# Expected response: { id, status: "COMPLETED", overallScore: <number> }
+POST {{baseUrl}}/interviews/{{sessionId}}/evaluate-and-complete
+Authorization: Bearer {{jwt}}

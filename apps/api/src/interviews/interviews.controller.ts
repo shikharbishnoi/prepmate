@@ -43,4 +43,16 @@ export class InterviewsController {
   completeSession(@CurrentUser() user: any, @Param('sessionId', ParseIntPipe) sessionId: number) {
     return this.interviewsService.completeSession(user.sub, sessionId);
   }
+
+  @Post(':sessionId/evaluate-and-complete')
+  @ApiOperation({
+    summary:
+      'AI Evaluator (Simulator Mode): evaluate all transcripts with Gemini and complete the session',
+  })
+  evaluateAndComplete(
+    @CurrentUser() user: any,
+    @Param('sessionId', ParseIntPipe) sessionId: number,
+  ) {
+    return this.interviewsService.evaluateAndComplete(user.sub, sessionId);
+  }
 }
