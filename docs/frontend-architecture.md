@@ -56,9 +56,25 @@ We maintain a strict architectural split between server state and client state.
 
 ## 7. Web Speech API Integration (Mock Interviews)
 
-The Mock Interview Simulator (`/interviews/[sessionId]`) heavily relies on the browser's native `SpeechRecognition` API (and `webkitSpeechRecognition`).
+The Mock Interview feature relies heavily on the browser's native `SpeechSynthesis` and `SpeechRecognition` APIs. It supports two distinct UI flows:
 
-- **State Management:** The recognition instance is stored in a `useRef` to maintain stability across React renders without causing infinite loops. The transcript itself is tracked in `useState`, updated live via the `onresult` event handler.
-- **Permissions:** The UI gracefully catches `onerror` events (like `not-allowed`) to detect denied microphone permissions and alert the user.
-- **Fallback Support:** On component mount, we perform feature detection. If the Speech API is unsupported (e.g., Firefox without flags), the UI gracefully degrades to a standard `<textarea>` input, ensuring all users can still practice.
-- **Self Assessment (ADR 002):** Once recording stops, the UI reveals the `expectedRubric` for the current question. The user grades their own transcript (0-5) before submitting the response to the backend.
+### 1. Manual Self-Assessment (`/interviews/[sessionId]`)
+
+- **State Management:** The recognition instance is stored in a `useRef` to maintain stability across React renders. The transcript is tracked in `useState`.
+- **Fallback Support:** If the Speech API is unsupported, the UI gracefully degrades to a standard `<textarea>`.
+- **Self Assessment (ADR 002):** Once recording stops, the UI reveals the `expectedRubric`. The user grades their own transcript (0-5) before submitting.
+
+### 2. Premium AI Simulator (`/simulator/[sessionId]`)
+
+This mode strictly orchestrates the interview flow to mimic a real human conversation using a State Machine and an animated AI Orb.
+
+**The State Machine:**
+`type SessionState = 'INTERVIEWER_SPEAKING' | 'USER_TURN' | 'PROCESSING'`
+
+1. **`INTERVIEWER_SPEAKING`:** The AI asks the question using `speechSynthesis`. The mic is disabled, and the AI Orb rapidly pulses.
+2. **`USER_TURN`:** Automatically triggered via the TTS `onend` event to prevent the mic from transcribing the AI's own voice. The mic activates, the Orb switches to a slow breathing animation, and an "I'm Done Answering" CTA appears.
+3. **`PROCESSING`:** The user clicks the CTA, stopping the mic and submitting the transcript to the AI evaluator endpoint.
+
+**The "Mic Hack" (Preventing Cut-offs):**
+The native `SpeechRecognition` API is aggressive and stops listening (`onend`) if it detects a brief pause in speech. Because users naturally pause to think during interviews, we employ a `userFinishedRef = useRef(false)`.
+Inside the `recognition.onend` handler, we check this ref. If it is `false` (meaning the user hasn't explicitly clicked the CTA), we immediately call `recognition.start()` to seamlessly resume listening. The mic is only permanently stopped when the user clicks the CTA and the ref is set to `true`.

@@ -34,7 +34,7 @@ export function useSubmitResponse() {
       sessionId: number;
       interviewQuestionId: number;
       transcript: string;
-      score: number;
+      score?: number; // optional for Simulator mode
     }) => {
       const { data } = await apiClient.post(`/interviews/${sessionId}/submit-response`, {
         interviewQuestionId,
@@ -56,6 +56,20 @@ export function useCompleteInterview() {
   return useMutation({
     mutationFn: async (sessionId: number) => {
       const { data } = await apiClient.post(`/interviews/${sessionId}/complete`);
+      return data;
+    },
+    onSuccess: (_, sessionId) => {
+      queryClient.invalidateQueries({ queryKey: ['interview', sessionId] });
+    },
+  });
+}
+
+export function useEvaluateAndComplete() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (sessionId: number) => {
+      const { data } = await apiClient.post(`/interviews/${sessionId}/evaluate-and-complete`);
       return data;
     },
     onSuccess: (_, sessionId) => {

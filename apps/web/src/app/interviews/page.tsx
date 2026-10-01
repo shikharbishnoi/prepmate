@@ -32,13 +32,17 @@ export default function InterviewSetupDashboard() {
 
   if (!isAuthenticated) return null;
 
-  const handleStart = () => {
+  const handleStart = (mode: 'self' | 'simulator') => {
     if (!selectedSkillId) return;
 
     startMutation.mutate([selectedSkillId], {
       onSuccess: (data) => {
-        toast.success('Mock Interview Started!');
-        router.push(`/interviews/${data.sessionId}`);
+        toast.success(`Mock Interview Started in ${mode} mode!`);
+        if (mode === 'simulator') {
+          router.push(`/simulator/${data.sessionId}`);
+        } else {
+          router.push(`/interviews/${data.sessionId}`);
+        }
       },
       onError: () => {
         toast.error('Failed to start interview. Try again.');
@@ -86,15 +90,23 @@ export default function InterviewSetupDashboard() {
             </div>
           )}
         </CardContent>
-        <CardFooter className="pt-6 border-t bg-muted/20">
+        <CardFooter className="pt-6 border-t bg-muted/20 flex flex-col gap-3">
           <Button
-            className="w-full text-lg h-14"
+            className="w-full text-lg h-14 bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white shadow-md transition-all hover:scale-[1.02]"
             size="lg"
             disabled={!selectedSkillId || startMutation.isPending}
-            onClick={handleStart}
+            onClick={() => handleStart('simulator')}
           >
             <Mic className="mr-2 h-5 w-5" />
-            {startMutation.isPending ? 'Preparing Session...' : 'Start Mock Interview'}
+            {startMutation.isPending ? 'Preparing Session...' : 'Start Premium AI Simulator'}
+          </Button>
+          <Button
+            className="w-full text-base h-12"
+            variant="outline"
+            disabled={!selectedSkillId || startMutation.isPending}
+            onClick={() => handleStart('self')}
+          >
+            Start Self-Assessment (Manual)
           </Button>
         </CardFooter>
       </Card>
