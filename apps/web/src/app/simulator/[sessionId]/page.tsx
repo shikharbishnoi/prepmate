@@ -16,6 +16,37 @@ import { CheckCircle2, Loader2 } from 'lucide-react';
 
 type SessionState = 'INTERVIEWER_SPEAKING' | 'USER_TURN' | 'PROCESSING' | 'COMPLETED';
 
+// Prioritized keyword list ordered by voice quality (best first).
+// Each keyword is matched case-insensitively against the voice name.
+const PREFERRED_VOICE_KEYWORDS = [
+  'Google UK English Female', // Chrome neural voice — best quality
+  'Google US English', // Chrome neural voice — runner-up
+  'Samantha', // macOS premium female voice
+  'Karen', // macOS premium Australian English
+  'Moira', // macOS premium Irish English
+  'Victoria', // macOS female voice
+  'Zira', // Windows modern female voice
+  'Premium', // Catch-all for OS "Premium" tagged voices
+  'Female', // Any female voice
+];
+
+/**
+ * Select the best available TTS voice by walking a prioritized keyword list.
+ * Falls back to the browser's default voice or the first English voice available.
+ */
+const getBestVoice = (voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice => {
+  // Walk the priority list — first match wins
+  for (const keyword of PREFERRED_VOICE_KEYWORDS) {
+    const match = voices.find(
+      (v) => v.name.toLowerCase().includes(keyword.toLowerCase()) && v.lang.startsWith('en'),
+    );
+    if (match) return match;
+  }
+
+  // Fallback: default voice, or first English voice, or first voice available
+  return voices.find((v) => v.default) || voices.find((v) => v.lang.startsWith('en')) || voices[0];
+};
+
 export default function SimulatorPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
@@ -50,6 +81,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
   const lastSpokenRef = useRef<string>('');
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const micRestartTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const cloudPulseTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   // Imperative orb controls
   const orbRef = useRef<AIOrbHandle>(null);
@@ -194,29 +226,46 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
         utterance.lang = 'en-US';
         utterance.rate = 0.95;
 
-        // Prefer local voices — cloud/network voices do NOT fire onboundary events
+        // Select the best available premium voice
         const voices = window.speechSynthesis.getVoices();
         if (voices.length > 0) {
-          const preferredVoice =
-            voices.find((v: any) => v.localService && v.lang.startsWith('en')) ||
-            voices.find((v: any) => v.name === 'Google UK English Female') ||
-            voices.find((v: any) => v.name === 'Google US English') ||
-            voices.find((v: any) => v.name === 'Daniel') ||
-            voices.find((v: any) => v.lang.startsWith('en'));
-          if (preferredVoice) utterance.voice = preferredVoice;
+          utterance.voice = getBestVoice(voices);
         }
 
-        // Imperative orb pulse — bypasses React render cycle entirely
+        // Imperative orb pulse — bypasses React render cycle entirely.
+        // Native onboundary fires for local voices; cloud voices skip it.
         utterance.onboundary = (event) => {
           if (event.name === 'word') {
             orbRef.current?.pulse();
           }
         };
 
-        // Handoff: when TTS finishes, transition to USER_TURN.
-        // Effect 2 will handle starting the mic.
+        // ─── Cloud Voice Cadence Synthesizer ──────────────────────────
+        // Cloud voices (localService === false) don't fire onboundary in Chrome.
+        // We simulate natural speech cadence with randomized recursive pulses.
+        const simulatePulse = () => {
+          orbRef.current?.pulse();
+          // Randomize between 150–400ms to mimic human syllable cadence
+          const nextDelay = Math.random() * 250 + 150;
+          cloudPulseTimerRef.current = setTimeout(simulatePulse, nextDelay);
+        };
+
+        utterance.onstart = () => {
+          // Only activate the synthesizer for cloud voices
+          if (utterance.voice && !utterance.voice.localService) {
+            simulatePulse();
+          }
+        };
+
+        // Handoff: when TTS finishes, stop the cadence synthesizer
+        // and transition to USER_TURN. Effect 2 handles starting the mic.
         utterance.onend = () => {
+          if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
           setSessionState('USER_TURN');
+        };
+
+        utterance.onerror = () => {
+          if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
         };
 
         lastSpokenRef.current = textToRead;
@@ -230,6 +279,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
 
     return () => {
       if (timeoutRef.current) clearTimeout(timeoutRef.current);
+      if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
