@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef, use } from 'react';
+import { useEffect, useState, useRef, use, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { toast } from 'sonner';
 import { useAuthStore } from '@web/store/auth-store';
@@ -11,7 +11,7 @@ import {
 } from '@web/hooks/use-interviews';
 import { Card, CardHeader, CardTitle, CardContent } from '@web/components/ui/card';
 import { Button } from '@web/components/ui/button';
-import { AIOrb, OrbState } from '@web/components/ui/ai-orb';
+import { AIOrb, OrbState, AIOrbHandle } from '@web/components/ui/ai-orb';
 import { CheckCircle2, Loader2 } from 'lucide-react';
 
 type SessionState = 'INTERVIEWER_SPEAKING' | 'USER_TURN' | 'PROCESSING' | 'COMPLETED';
@@ -36,68 +36,145 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
 
   // State Machine
   const [sessionState, setSessionState] = useState<SessionState>('INTERVIEWER_SPEAKING');
-  const [transcript, setTranscript] = useState('');
 
-  // Refs for Mic Hack and TTS
+  // Transcript: final accumulated text (only finalized results)
+  const [transcript, setTranscript] = useState('');
+  // Mirror transcript in a ref so submission handler never reads stale closure
+  const transcriptRef = useRef('');
+  // Interim (in-progress) speech shown to user but not persisted
+  const [interimText, setInterimText] = useState('');
+
+  // Refs for Mic and TTS
   const recognitionRef = useRef<any>(null);
   const userFinishedRef = useRef<boolean>(false);
   const lastSpokenRef = useRef<string>('');
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
+  const micRestartTimeoutRef = useRef<NodeJS.Timeout | null>(null);
+
+  // Imperative orb controls
+  const orbRef = useRef<AIOrbHandle>(null);
 
   const sessionQuestions = data?.sessionQuestions || [];
   const currentQuestion = sessionQuestions[currentQuestionIndex];
 
-  // Setup Web Speech API
+  // Keep transcriptRef in sync with transcript state
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const SpeechRecognition =
-        (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
-      if (SpeechRecognition) {
-        const recognition = new SpeechRecognition();
-        recognition.continuous = true;
-        recognition.interimResults = true;
-        recognition.lang = 'en-US';
+    transcriptRef.current = transcript;
+  }, [transcript]);
 
-        recognition.onresult = (event: any) => {
-          let currentTranscript = '';
-          for (let i = event.resultIndex; i < event.results.length; ++i) {
-            currentTranscript += event.results[i][0].transcript;
+  // ─── Effect 1: Initialize SpeechRecognition ONCE on mount ───────────
+  // Empty dependency array — this never tears down during the session.
+  // Only the unmount cleanup runs, which releases mic hardware via abort().
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+
+    const SpeechRecognition =
+      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (SpeechRecognition) {
+      const recognition = new SpeechRecognition();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = 'en-US';
+
+      // Functional state update — closure never reads `transcript`,
+      // so it can never be stale. Final results are appended; interim shown live.
+      recognition.onresult = (event: any) => {
+        let finalChunk = '';
+        let interimChunk = '';
+
+        for (let i = event.resultIndex; i < event.results.length; ++i) {
+          const text = event.results[i][0].transcript;
+          if (event.results[i].isFinal) {
+            finalChunk += text;
+          } else {
+            interimChunk += text;
           }
-          setTranscript(currentTranscript);
-        };
+        }
 
-        recognition.onerror = (event: any) => {
-          console.error('Speech recognition error', event.error);
+        if (finalChunk) {
+          setTranscript((prev) => (prev ? prev + ' ' + finalChunk.trim() : finalChunk.trim()));
+          setInterimText('');
+        } else {
+          setInterimText(interimChunk);
+        }
+      };
+
+      recognition.onerror = (event: any) => {
+        console.error('Speech recognition error', event.error);
+        if (event.error === 'not-allowed' || event.error === 'aborted') {
+          // Permanently break the restart loop on fatal errors
+          userFinishedRef.current = true;
           if (event.error === 'not-allowed') {
             toast.error('Microphone access denied.');
           }
-        };
+        }
+      };
 
-        // THE MIC HACK: Prevent aggressive browser cutoff
-        recognition.onend = () => {
-          if (!userFinishedRef.current) {
-            // User didn't click "I'm Done". The browser just paused. Restart listening immediately!
-            try {
-              recognition.start();
-            } catch (e) {
-              console.error('Failed to restart recognition', e);
+      // Debounced restart — 300ms breather prevents CPU-locking tight loops
+      recognition.onend = () => {
+        if (!userFinishedRef.current) {
+          micRestartTimeoutRef.current = setTimeout(() => {
+            if (!userFinishedRef.current) {
+              try {
+                recognition.start();
+              } catch (e) {
+                console.error('Failed to restart recognition', e);
+              }
             }
-          }
-        };
+          }, 300);
+        }
+      };
 
-        recognitionRef.current = recognition;
-      }
-
-      if (window.speechSynthesis) {
-        window.speechSynthesis.getVoices();
-        window.speechSynthesis.onvoiceschanged = () => {
-          window.speechSynthesis.getVoices();
-        };
-      }
+      recognitionRef.current = recognition;
     }
+
+    // Initialize TTS voices
+    if (window.speechSynthesis) {
+      window.speechSynthesis.getVoices();
+      window.speechSynthesis.onvoiceschanged = () => {
+        window.speechSynthesis.getVoices();
+      };
+    }
+
+    // Cleanup: release mic hardware on unmount
+    return () => {
+      if (micRestartTimeoutRef.current) clearTimeout(micRestartTimeoutRef.current);
+      if (recognitionRef.current) {
+        userFinishedRef.current = true;
+        try {
+          recognitionRef.current.abort();
+        } catch (e) {}
+      }
+    };
   }, []);
 
-  // Handle Question Change -> Trigger TTS
+  // ─── Effect 2: Mic start/stop lifecycle — watches ONLY sessionState ─
+  // This is the SOLE controller of recognition.start() and abort().
+  // The TTS effect does NOT touch the mic at all.
+  useEffect(() => {
+    const recognition = recognitionRef.current;
+    if (!recognition) return;
+
+    if (sessionState === 'USER_TURN') {
+      userFinishedRef.current = false;
+      try {
+        recognition.start();
+      } catch (e) {
+        // Already started — safe to ignore
+        console.error('Mic start error (likely already running)', e);
+      }
+    } else {
+      // Any state other than USER_TURN → stop the mic
+      if (micRestartTimeoutRef.current) clearTimeout(micRestartTimeoutRef.current);
+      userFinishedRef.current = true;
+      try {
+        recognition.abort();
+      } catch (e) {}
+    }
+  }, [sessionState]);
+
+  // ─── Effect 3: Handle Question Change → Trigger TTS ─────────────────
+  // This effect ONLY manages TTS. It does NOT touch the mic.
   useEffect(() => {
     if (sessionState === 'COMPLETED') return;
 
@@ -107,15 +184,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       // Reset state for the new question
       setSessionState('INTERVIEWER_SPEAKING');
       setTranscript('');
-      userFinishedRef.current = false;
-
-      // Stop mic if running
-      if (recognitionRef.current) {
-        userFinishedRef.current = true;
-        try {
-          recognitionRef.current.stop();
-        } catch (e) {}
-      }
+      setInterimText('');
 
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         if (lastSpokenRef.current === textToRead) return; // Prevent duplicate reads
@@ -125,9 +194,11 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
         utterance.lang = 'en-US';
         utterance.rate = 0.95;
 
+        // Prefer local voices — cloud/network voices do NOT fire onboundary events
         const voices = window.speechSynthesis.getVoices();
         if (voices.length > 0) {
           const preferredVoice =
+            voices.find((v: any) => v.localService && v.lang.startsWith('en')) ||
             voices.find((v: any) => v.name === 'Google UK English Female') ||
             voices.find((v: any) => v.name === 'Google US English') ||
             voices.find((v: any) => v.name === 'Daniel') ||
@@ -135,17 +206,17 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
           if (preferredVoice) utterance.voice = preferredVoice;
         }
 
-        // Handoff logic: when TTS finishes, start the user's turn
+        // Imperative orb pulse — bypasses React render cycle entirely
+        utterance.onboundary = (event) => {
+          if (event.name === 'word') {
+            orbRef.current?.pulse();
+          }
+        };
+
+        // Handoff: when TTS finishes, transition to USER_TURN.
+        // Effect 2 will handle starting the mic.
         utterance.onend = () => {
           setSessionState('USER_TURN');
-          userFinishedRef.current = false;
-          if (recognitionRef.current) {
-            try {
-              recognitionRef.current.start();
-            } catch (e) {
-              console.error(e);
-            }
-          }
         };
 
         lastSpokenRef.current = textToRead;
@@ -165,24 +236,18 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
     };
   }, [currentQuestionIndex, data?.session?.status, currentQuestion]);
 
-  const handleDoneAnswering = () => {
-    // 1. Permanently stop the mic
-    userFinishedRef.current = true;
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.stop();
-      } catch (e) {}
-    }
-
-    // 2. Set processing state
+  // ─── Handlers ───────────────────────────────────────────────────────
+  const handleDoneAnswering = useCallback(() => {
+    // 1. Transition to PROCESSING — Effect 2 will abort the mic
     setSessionState('PROCESSING');
 
-    // 3. Submit transcript (no score required in Simulator Mode)
+    // 2. Submit using ref to avoid stale closure
+    const finalTranscript = transcriptRef.current;
     submitMutation.mutate(
       {
         sessionId,
         interviewQuestionId: currentQuestion.id,
-        transcript: transcript || '(No transcript provided)',
+        transcript: finalTranscript || '(No transcript provided)',
       },
       {
         onSuccess: () => {
@@ -200,7 +265,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
         },
       },
     );
-  };
+  }, [sessionId, currentQuestion, currentQuestionIndex, sessionQuestions.length, submitMutation]);
 
   const triggerFinalEvaluation = () => {
     setSessionState('COMPLETED');
@@ -290,6 +355,11 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
   if (sessionState === 'USER_TURN') orbState = 'listening';
   if (sessionState === 'PROCESSING') orbState = 'processing';
 
+  // Combine final transcript + live interim text for display
+  const displayTranscript = interimText
+    ? transcript + (transcript ? ' ' : '') + interimText
+    : transcript;
+
   return (
     <div className="container mx-auto max-w-3xl px-4 py-12 flex flex-col items-center justify-center min-h-[80vh] space-y-12">
       {/* State Badge */}
@@ -303,7 +373,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
 
       {/* The AI Orb */}
       <div className="py-12">
-        <AIOrb state={orbState} className="scale-150" />
+        <AIOrb ref={orbRef} state={orbState} className="scale-150" />
       </div>
 
       {/* Active Question Context */}
@@ -313,9 +383,10 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
         {sessionState === 'USER_TURN' && (
           <div className="animate-in slide-in-from-bottom-4 fade-in duration-700 pt-8 space-y-6 w-full">
             <div className="p-4 rounded-xl border border-input bg-muted/10 min-h-[100px] text-left text-sm text-muted-foreground shadow-inner">
-              {transcript || (
+              {displayTranscript || (
                 <span className="italic opacity-50">Speak now, the AI is listening...</span>
               )}
+              {interimText && <span className="text-muted-foreground/50 italic"> ...</span>}
             </div>
 
             <Button
