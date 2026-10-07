@@ -1,0 +1,8 @@
+### Synthesize Text-to-Speech (Neural Voice)
+POST http://localhost:3000/interviews/tts
+Content-Type: application/json
+Authorization: Bearer {{token}}
+
+{
+  "text": "Welcome to your mock interview. This is a test of the neural text-to-speech system."
+}
