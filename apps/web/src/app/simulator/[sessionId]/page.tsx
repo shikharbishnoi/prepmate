@@ -50,6 +50,7 @@ const getBestVoice = (voices: SpeechSynthesisVoice[]): SpeechSynthesisVoice => {
 export default function SimulatorPage({ params }: { params: Promise<{ sessionId: string }> }) {
   const router = useRouter();
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const token = useAuthStore((state) => state.token);
 
   useEffect(() => {
     if (!isAuthenticated) router.push('/login');
@@ -67,6 +68,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
 
   // State Machine
   const [sessionState, setSessionState] = useState<SessionState>('INTERVIEWER_SPEAKING');
+  const [ttsEngine, setTtsEngine] = useState<'neural' | 'native'>('neural');
 
   // Transcript: final accumulated text (only finalized results)
   const [transcript, setTranscript] = useState('');
@@ -82,6 +84,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const micRestartTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const cloudPulseTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const currentAudioRef = useRef<HTMLAudioElement | null>(null);
 
   // Imperative orb controls
   const orbRef = useRef<AIOrbHandle>(null);
@@ -218,47 +221,41 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       setTranscript('');
       setInterimText('');
 
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        if (lastSpokenRef.current === textToRead) return; // Prevent duplicate reads
+      if (typeof window === 'undefined') return;
+      if (lastSpokenRef.current === textToRead) return; // Prevent duplicate reads
 
+      // ─── Native Browser TTS ───
+      const playNativeTts = (text: string) => {
+        if (!window.speechSynthesis) return;
         window.speechSynthesis.cancel();
-        const utterance = new SpeechSynthesisUtterance(textToRead);
+
+        const utterance = new SpeechSynthesisUtterance(text);
         utterance.lang = 'en-US';
         utterance.rate = 0.95;
 
-        // Select the best available premium voice
         const voices = window.speechSynthesis.getVoices();
         if (voices.length > 0) {
           utterance.voice = getBestVoice(voices);
         }
 
-        // Imperative orb pulse — bypasses React render cycle entirely.
-        // Native onboundary fires for local voices; cloud voices skip it.
         utterance.onboundary = (event) => {
           if (event.name === 'word') {
             orbRef.current?.pulse();
           }
         };
 
-        // ─── Cloud Voice Cadence Synthesizer ──────────────────────────
-        // Cloud voices (localService === false) don't fire onboundary in Chrome.
-        // We simulate natural speech cadence with randomized recursive pulses.
         const simulatePulse = () => {
           orbRef.current?.pulse();
-          // Randomize between 150–400ms to mimic human syllable cadence
           const nextDelay = Math.random() * 250 + 150;
           cloudPulseTimerRef.current = setTimeout(simulatePulse, nextDelay);
         };
 
         utterance.onstart = () => {
-          // Only activate the synthesizer for cloud voices
           if (utterance.voice && !utterance.voice.localService) {
             simulatePulse();
           }
         };
 
-        // Handoff: when TTS finishes, stop the cadence synthesizer
-        // and transition to USER_TURN. Effect 2 handles starting the mic.
         utterance.onend = () => {
           if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
           setSessionState('USER_TURN');
@@ -268,12 +265,67 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
           if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
         };
 
-        lastSpokenRef.current = textToRead;
-
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
         timeoutRef.current = setTimeout(() => {
           window.speechSynthesis.speak(utterance);
         }, 500);
+      };
+
+      // ─── Neural Server TTS (Audio Stream) ───
+      const playNeuralTts = async (text: string) => {
+        try {
+          const response = await fetch('http://localhost:3001/interviews/tts', {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            },
+            body: JSON.stringify({ text }),
+          });
+
+          if (!response.ok) throw new Error('Neural TTS request failed');
+
+          const blob = await response.blob();
+          const url = URL.createObjectURL(blob);
+          const audio = new Audio(url);
+          currentAudioRef.current = audio;
+
+          const simulatePulse = () => {
+            orbRef.current?.pulse();
+            const nextDelay = Math.random() * 250 + 150;
+            cloudPulseTimerRef.current = setTimeout(simulatePulse, nextDelay);
+          };
+
+          audio.onplay = () => simulatePulse();
+
+          audio.onended = () => {
+            if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
+            setSessionState('USER_TURN');
+            URL.revokeObjectURL(url);
+          };
+
+          audio.onerror = () => {
+            if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
+            throw new Error('Audio playback error');
+          };
+
+          // Wait for playback to begin. If autoplay is blocked, it throws.
+          await audio.play();
+        } catch (error) {
+          console.warn('Neural TTS failed, falling back to Native TTS:', error);
+          if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
+          playNativeTts(text);
+        }
+      };
+
+      lastSpokenRef.current = textToRead;
+
+      // Decide which engine to trigger
+      if (ttsEngine === 'neural') {
+        if (timeoutRef.current) clearTimeout(timeoutRef.current);
+        timeoutRef.current = setTimeout(() => playNeuralTts(textToRead), 500);
+      } else {
+        playNativeTts(textToRead);
       }
     }
 
@@ -283,8 +335,12 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
+      if (currentAudioRef.current) {
+        currentAudioRef.current.pause();
+        currentAudioRef.current.src = '';
+      }
     };
-  }, [currentQuestionIndex, data?.session?.status, currentQuestion]);
+  }, [currentQuestionIndex, data?.session?.status, currentQuestion, ttsEngine, token]);
 
   // ─── Handlers ───────────────────────────────────────────────────────
   const handleDoneAnswering = useCallback(() => {
@@ -411,7 +467,19 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
     : transcript;
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-12 flex flex-col items-center justify-center min-h-[80vh] space-y-12">
+    <div className="container mx-auto max-w-3xl px-4 py-12 flex flex-col items-center justify-center min-h-[80vh] space-y-12 relative">
+      {/* Engine Toggle */}
+      <div className="absolute top-4 right-4">
+        <Button
+          variant="outline"
+          size="sm"
+          className="text-xs"
+          onClick={() => setTtsEngine((prev) => (prev === 'neural' ? 'native' : 'neural'))}
+        >
+          Engine: {ttsEngine === 'neural' ? 'Neural' : 'Native'}
+        </Button>
+      </div>
+
       {/* State Badge */}
       <div className="bg-muted px-4 py-1 rounded-full text-sm font-semibold tracking-widest uppercase text-muted-foreground">
         {sessionState === 'INTERVIEWER_SPEAKING'
