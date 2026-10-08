@@ -85,6 +85,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
   const micRestartTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const cloudPulseTimerRef = useRef<NodeJS.Timeout | null>(null);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const lastEngineRef = useRef<'neural' | 'native'>('neural');
 
   // Imperative orb controls
   const orbRef = useRef<AIOrbHandle>(null);
@@ -222,7 +223,23 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       setInterimText('');
 
       if (typeof window === 'undefined') return;
-      if (lastSpokenRef.current === textToRead) return; // Prevent duplicate reads
+
+      // Prevent duplicate reads if the exact same question & same engine is active
+      if (lastSpokenRef.current === textToRead && lastEngineRef.current === ttsEngine) {
+        return;
+      }
+
+      // If we are switching mid-speech or asking a new question, clean up any active audio
+      if (typeof window !== 'undefined' && window.speechSynthesis) {
+        window.speechSynthesis.cancel();
+      }
+      if (currentAudioRef.current) {
+        currentAudioRef.current.pause();
+        currentAudioRef.current.src = '';
+      }
+      if (cloudPulseTimerRef.current) {
+        clearTimeout(cloudPulseTimerRef.current);
+      }
 
       // ─── Native Browser TTS ───
       const playNativeTts = (text: string) => {
@@ -274,7 +291,8 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       // ─── Neural Server TTS (Audio Stream) ───
       const playNeuralTts = async (text: string) => {
         try {
-          const response = await fetch('http://localhost:3001/interviews/tts', {
+          const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+          const response = await fetch(`${apiUrl}/interviews/tts`, {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
@@ -283,7 +301,11 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
             body: JSON.stringify({ text }),
           });
 
-          if (!response.ok) throw new Error('Neural TTS request failed');
+          if (!response.ok) {
+            const errorText = await response.text();
+            console.error('Neural TTS endpoint error:', response.status, errorText);
+            throw new Error(`Neural TTS request failed: ${response.status}`);
+          }
 
           const blob = await response.blob();
           const url = URL.createObjectURL(blob);
@@ -319,6 +341,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       };
 
       lastSpokenRef.current = textToRead;
+      lastEngineRef.current = ttsEngine;
 
       // Decide which engine to trigger
       if (ttsEngine === 'neural') {
