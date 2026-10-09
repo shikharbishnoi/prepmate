@@ -238,10 +238,13 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       }
       if (currentAudioRef.current) {
         currentAudioRef.current.pause();
-        currentAudioRef.current.src = '';
       }
       if (cloudPulseTimerRef.current) {
         clearTimeout(cloudPulseTimerRef.current);
+      }
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        orbRef.current?.setAmplitude(0);
       }
 
       // ─── Native Browser TTS ───
@@ -287,6 +290,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
 
       // ─── Neural Server TTS (Audio Stream) ───
       const playNeuralTts = async (text: string) => {
+        let activeUrl: string | null = null;
         try {
           const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
           const response = await fetch(`${apiUrl}/interviews/tts`, {
@@ -305,7 +309,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
           }
 
           const blob = await response.blob();
-          const url = URL.createObjectURL(blob);
+          activeUrl = URL.createObjectURL(blob);
 
           // Singleton Audio Graph Setup
           if (!currentAudioRef.current) {
@@ -325,10 +329,13 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
           }
 
           const audio = currentAudioRef.current;
-          audio.src = url;
+          audio.src = activeUrl;
+          audio.load(); // CRITICAL: Re-bind media element source to pipeline on src change
 
           const startAnalyzerLoop = () => {
             if (!analyserRef.current) return;
+            if (rafRef.current) cancelAnimationFrame(rafRef.current); // Hard-reset loop
+
             const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
 
             const update = () => {
@@ -357,7 +364,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
           audio.onended = () => {
             stopAnalyzerLoop();
             setSessionState('USER_TURN');
-            URL.revokeObjectURL(url);
+            if (activeUrl) URL.revokeObjectURL(activeUrl);
           };
 
           audio.onerror = () => {
@@ -375,6 +382,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
         } catch (error) {
           console.warn('Neural TTS failed, falling back to Native TTS:', error);
           if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
+          if (activeUrl) URL.revokeObjectURL(activeUrl);
           playNativeTts(text);
         }
       };
@@ -397,12 +405,24 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       if (typeof window !== 'undefined' && window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
+    };
+  }, [currentQuestionIndex, data?.session?.status, currentQuestion, ttsEngine, token]);
+
+  // ─── Unmount Cleanup: Release Singleton Audio ────────────────────────
+  useEffect(() => {
+    return () => {
       if (currentAudioRef.current) {
         currentAudioRef.current.pause();
         currentAudioRef.current.src = '';
       }
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+      }
+      if (audioCtxRef.current && audioCtxRef.current.state !== 'closed') {
+        audioCtxRef.current.close().catch(() => {});
+      }
     };
-  }, [currentQuestionIndex, data?.session?.status, currentQuestion, ttsEngine, token]);
+  }, []);
 
   // ─── Handlers ───────────────────────────────────────────────────────
   const handleDoneAnswering = useCallback(() => {
