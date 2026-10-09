@@ -85,6 +85,9 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
   const micRestartTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const cloudPulseTimerRef = useRef<NodeJS.Timeout | null>(null);
   const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const audioCtxRef = useRef<AudioContext | null>(null);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const rafRef = useRef<number | null>(null);
   const lastEngineRef = useRef<'neural' | 'native'>('neural');
 
   // Imperative orb controls
@@ -257,29 +260,23 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
 
         utterance.onboundary = (event) => {
           if (event.name === 'word') {
-            orbRef.current?.pulse();
-          }
-        };
-
-        const simulatePulse = () => {
-          orbRef.current?.pulse();
-          const nextDelay = Math.random() * 250 + 150;
-          cloudPulseTimerRef.current = setTimeout(simulatePulse, nextDelay);
-        };
-
-        utterance.onstart = () => {
-          if (utterance.voice && !utterance.voice.localService) {
-            simulatePulse();
+            orbRef.current?.setAmplitude(180);
+            if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
+            cloudPulseTimerRef.current = setTimeout(() => {
+              orbRef.current?.setAmplitude(0);
+            }, 100);
           }
         };
 
         utterance.onend = () => {
           if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
+          orbRef.current?.setAmplitude(0);
           setSessionState('USER_TURN');
         };
 
         utterance.onerror = () => {
           if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
+          orbRef.current?.setAmplitude(0);
         };
 
         if (timeoutRef.current) clearTimeout(timeoutRef.current);
@@ -309,27 +306,69 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
 
           const blob = await response.blob();
           const url = URL.createObjectURL(blob);
-          const audio = new Audio(url);
-          currentAudioRef.current = audio;
 
-          const simulatePulse = () => {
-            orbRef.current?.pulse();
-            const nextDelay = Math.random() * 250 + 150;
-            cloudPulseTimerRef.current = setTimeout(simulatePulse, nextDelay);
+          // Singleton Audio Graph Setup
+          if (!currentAudioRef.current) {
+            const audio = new Audio();
+            audio.crossOrigin = 'anonymous'; // CRITICAL: Avoid CORS silent block
+            const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
+            const ctx = new AudioContextClass();
+            const analyser = ctx.createAnalyser();
+            analyser.fftSize = 256;
+            const source = ctx.createMediaElementSource(audio);
+            source.connect(analyser);
+            analyser.connect(ctx.destination);
+
+            currentAudioRef.current = audio;
+            audioCtxRef.current = ctx;
+            analyserRef.current = analyser;
+          }
+
+          const audio = currentAudioRef.current;
+          audio.src = url;
+
+          const startAnalyzerLoop = () => {
+            if (!analyserRef.current) return;
+            const dataArray = new Uint8Array(analyserRef.current.frequencyBinCount);
+
+            const update = () => {
+              analyserRef.current!.getByteFrequencyData(dataArray);
+              let sum = 0;
+              for (let i = 0; i < dataArray.length; i++) {
+                sum += dataArray[i];
+              }
+              const average = sum / dataArray.length;
+              orbRef.current?.setAmplitude(average);
+
+              rafRef.current = requestAnimationFrame(update);
+            };
+            update();
           };
 
-          audio.onplay = () => simulatePulse();
+          const stopAnalyzerLoop = () => {
+            if (rafRef.current) cancelAnimationFrame(rafRef.current);
+            orbRef.current?.setAmplitude(0);
+          };
+
+          audio.onplay = () => {
+            startAnalyzerLoop();
+          };
 
           audio.onended = () => {
-            if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
+            stopAnalyzerLoop();
             setSessionState('USER_TURN');
             URL.revokeObjectURL(url);
           };
 
           audio.onerror = () => {
-            if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
+            stopAnalyzerLoop();
             throw new Error('Audio playback error');
           };
+
+          // Resume context if suspended
+          if (audioCtxRef.current?.state === 'suspended') {
+            await audioCtxRef.current.resume();
+          }
 
           // Wait for playback to begin. If autoplay is blocked, it throws.
           await audio.play();

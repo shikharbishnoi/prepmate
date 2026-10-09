@@ -7,7 +7,7 @@ import { cn } from '@web/lib/utils';
 export type OrbState = 'idle' | 'speaking' | 'listening' | 'processing';
 
 export interface AIOrbHandle {
-  pulse: () => void;
+  setAmplitude: (volume: number) => void;
 }
 
 interface AIOrbProps {
@@ -19,16 +19,11 @@ export const AIOrb = forwardRef<AIOrbHandle, AIOrbProps>(({ state, className }, 
   const controls = useAnimation();
 
   useImperativeHandle(ref, () => ({
-    pulse: () => {
-      controls.start({
-        scale: [1, 1.25, 1],
-        opacity: [0.8, 1, 0.8],
-        boxShadow: [
-          '0px 0px 30px 10px rgba(59, 130, 246, 0.6)',
-          '0px 0px 55px 25px rgba(168, 85, 247, 0.95)',
-          '0px 0px 30px 10px rgba(59, 130, 246, 0.6)',
-        ],
-        transition: { duration: 0.15, ease: 'easeOut' as const },
+    setAmplitude: (volume: number) => {
+      // Instantly apply scale using controls.set() to bypass React render cycle
+      controls.set({
+        scale: 1 + (volume / 255) * 0.4,
+        opacity: 0.8 + (volume / 255) * 0.2,
       });
     },
   }));
