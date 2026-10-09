@@ -84,7 +84,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
   const timeoutRef = useRef<NodeJS.Timeout | null>(null);
   const micRestartTimeoutRef = useRef<NodeJS.Timeout | null>(null);
   const cloudPulseTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const currentAudioRef = useRef<HTMLAudioElement | null>(null);
+  const currentAudioRef = useRef<HTMLAudioElement | AudioBufferSourceNode | null>(null);
   const audioCtxRef = useRef<AudioContext | null>(null);
   const analyserRef = useRef<AnalyserNode | null>(null);
   const rafRef = useRef<number | null>(null);
@@ -237,8 +237,15 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
         window.speechSynthesis.cancel();
       }
       if (currentAudioRef.current) {
-        currentAudioRef.current.pause();
-        currentAudioRef.current.src = '';
+        if ('pause' in currentAudioRef.current) {
+          currentAudioRef.current.pause();
+          currentAudioRef.current.src = '';
+        } else {
+          try {
+            currentAudioRef.current.stop();
+          } catch (e) {}
+          currentAudioRef.current.disconnect();
+        }
       }
       if (cloudPulseTimerRef.current) {
         clearTimeout(cloudPulseTimerRef.current);
@@ -309,8 +316,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
             throw new Error(`Neural TTS request failed: ${response.status}`);
           }
 
-          const blob = await response.blob();
-          activeUrl = URL.createObjectURL(blob);
+          const arrayBuffer = await response.arrayBuffer();
 
           // Singleton AudioContext and Analyser
           if (!audioCtxRef.current) {
@@ -327,13 +333,13 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
           const ctx = audioCtxRef.current;
           const analyser = analyserRef.current!;
 
-          // Fresh Audio Element & Source Node per question to bypass Chromium blob-swap bug
-          const audio = new Audio(activeUrl);
-          audio.crossOrigin = 'anonymous';
-          const source = ctx.createMediaElementSource(audio);
+          // Decode raw audio bytes into an AudioBuffer (bypasses ALL Chromium HTMLAudioElement/CORS bugs)
+          const audioBuffer = await ctx.decodeAudioData(arrayBuffer);
+          const source = ctx.createBufferSource();
+          source.buffer = audioBuffer;
           source.connect(analyser);
 
-          currentAudioRef.current = audio;
+          currentAudioRef.current = source;
 
           const startAnalyzerLoop = () => {
             if (!analyserRef.current) return;
@@ -360,21 +366,10 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
             orbRef.current?.setAmplitude(0);
           };
 
-          audio.onplay = () => {
-            startAnalyzerLoop();
-          };
-
-          audio.onended = () => {
+          source.onended = () => {
             stopAnalyzerLoop();
             source.disconnect();
             setSessionState('USER_TURN');
-            if (activeUrl) URL.revokeObjectURL(activeUrl);
-          };
-
-          audio.onerror = () => {
-            stopAnalyzerLoop();
-            source.disconnect();
-            throw new Error('Audio playback error');
           };
 
           // Resume context if suspended
@@ -382,12 +377,11 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
             await ctx.resume();
           }
 
-          // Wait for playback to begin. If autoplay is blocked, it throws.
-          await audio.play();
+          startAnalyzerLoop();
+          source.start(0);
         } catch (error) {
           console.warn('Neural TTS failed, falling back to Native TTS:', error);
           if (cloudPulseTimerRef.current) clearTimeout(cloudPulseTimerRef.current);
-          if (activeUrl) URL.revokeObjectURL(activeUrl);
           playNativeTts(text);
         }
       };
@@ -417,8 +411,15 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
   useEffect(() => {
     return () => {
       if (currentAudioRef.current) {
-        currentAudioRef.current.pause();
-        currentAudioRef.current.src = '';
+        if ('pause' in currentAudioRef.current) {
+          currentAudioRef.current.pause();
+          currentAudioRef.current.src = '';
+        } else {
+          try {
+            currentAudioRef.current.stop();
+          } catch (e) {}
+          currentAudioRef.current.disconnect();
+        }
       }
       if (rafRef.current) {
         cancelAnimationFrame(rafRef.current);
