@@ -238,7 +238,6 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       }
       if (currentAudioRef.current) {
         currentAudioRef.current.pause();
-        currentAudioRef.current.src = '';
       }
       if (cloudPulseTimerRef.current) {
         clearTimeout(cloudPulseTimerRef.current);
@@ -312,28 +311,26 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
           const blob = await response.blob();
           activeUrl = URL.createObjectURL(blob);
 
-          // Singleton AudioContext and Analyser
-          if (!audioCtxRef.current) {
+          // Singleton Audio Graph Setup
+          if (!currentAudioRef.current) {
+            const audio = new Audio();
+            audio.crossOrigin = 'anonymous'; // CRITICAL: Avoid CORS silent block
             const AudioContextClass = window.AudioContext || (window as any).webkitAudioContext;
             const ctx = new AudioContextClass();
             const analyser = ctx.createAnalyser();
             analyser.fftSize = 256;
+            const source = ctx.createMediaElementSource(audio);
+            source.connect(analyser);
             analyser.connect(ctx.destination);
 
+            currentAudioRef.current = audio;
             audioCtxRef.current = ctx;
             analyserRef.current = analyser;
           }
 
-          const ctx = audioCtxRef.current;
-          const analyser = analyserRef.current!;
-
-          // Fresh Audio Element & Source Node per question to bypass Chromium blob-swap bug
-          const audio = new Audio(activeUrl);
-          audio.crossOrigin = 'anonymous';
-          const source = ctx.createMediaElementSource(audio);
-          source.connect(analyser);
-
-          currentAudioRef.current = audio;
+          const audio = currentAudioRef.current;
+          audio.src = activeUrl;
+          audio.load(); // CRITICAL: Re-bind media element source to pipeline on src change
 
           const startAnalyzerLoop = () => {
             if (!analyserRef.current) return;
@@ -366,20 +363,18 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
 
           audio.onended = () => {
             stopAnalyzerLoop();
-            source.disconnect();
             setSessionState('USER_TURN');
             if (activeUrl) URL.revokeObjectURL(activeUrl);
           };
 
           audio.onerror = () => {
             stopAnalyzerLoop();
-            source.disconnect();
             throw new Error('Audio playback error');
           };
 
           // Resume context if suspended
-          if (ctx.state === 'suspended') {
-            await ctx.resume();
+          if (audioCtxRef.current?.state === 'suspended') {
+            await audioCtxRef.current.resume();
           }
 
           // Wait for playback to begin. If autoplay is blocked, it throws.
