@@ -350,10 +350,10 @@ export default function ActiveSessionPage({ params }: { params: Promise<{ sessio
 
       {/* ADR 002: Self Assessment */}
       {showRubric && (
-        <Card className="border-t-4 border-t-amber-500 animate-in slide-in-from-bottom-4 duration-500">
+        <Card className="border-t-4 border-t-primary animate-in slide-in-from-bottom-4 duration-500">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <CheckCircle2 className="text-amber-500 h-5 w-5" />
+              <CheckCircle2 className="text-primary h-5 w-5" />
               Evaluation Rubric
             </CardTitle>
             <CardDescription>
@@ -361,19 +361,15 @@ export default function ActiveSessionPage({ params }: { params: Promise<{ sessio
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
-            <div className="bg-amber-50/50 dark:bg-amber-950/20 p-4 rounded-lg space-y-4 text-sm">
+            <div className="bg-muted p-4 rounded-lg space-y-4 text-sm">
               <div>
-                <span className="font-bold text-amber-700 dark:text-amber-400">
-                  Key Points Required:{' '}
-                </span>
+                <span className="font-bold text-primary">Key Points Required: </span>
                 <span className="text-muted-foreground">
                   {rubricData.keyPoints?.join(' • ') || 'N/A'}
                 </span>
               </div>
               <div>
-                <span className="font-bold text-amber-700 dark:text-amber-400">
-                  Common Pitfalls to Avoid:{' '}
-                </span>
+                <span className="font-bold text-primary">Common Pitfalls to Avoid: </span>
                 <span className="text-muted-foreground">
                   {rubricData.commonPitfalls?.join(' • ') || 'N/A'}
                 </span>

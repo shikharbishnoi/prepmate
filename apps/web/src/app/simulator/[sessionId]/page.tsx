@@ -497,7 +497,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
     return (
       <div className="container max-w-4xl mx-auto py-12 space-y-8">
         <div className="text-center space-y-4">
-          <CheckCircle2 className="h-16 w-16 text-emerald-500 mx-auto" />
+          <CheckCircle2 className="h-16 w-16 text-primary mx-auto" />
           <h1 className="text-4xl font-extrabold tracking-tight">Interview Report Card</h1>
           <p className="text-2xl font-medium">
             Overall Score:{' '}
@@ -523,7 +523,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
                 <div className="p-4 bg-primary/5 border border-primary/20 rounded-lg space-y-2">
                   <div className="flex justify-between items-center">
                     <h3 className="font-semibold text-primary">AI Feedback</h3>
-                    <span className="font-bold bg-primary text-white px-3 py-1 rounded-full text-sm">
+                    <span className="font-bold bg-primary text-primary-foreground px-3 py-1 rounded-full text-sm">
                       Score: {resp.score} / 5
                     </span>
                   </div>
@@ -597,7 +597,7 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
 
             <Button
               size="lg"
-              className="w-full h-16 text-lg rounded-full bg-gradient-to-r from-primary to-indigo-600 hover:from-primary hover:to-indigo-500 shadow-xl hover:shadow-indigo-500/25 transition-all hover:scale-[1.02]"
+              className="w-full h-16 text-lg rounded-full shadow-xl transition-all hover:scale-[1.02]"
               onClick={handleDoneAnswering}
               disabled={submitMutation.isPending}
             >

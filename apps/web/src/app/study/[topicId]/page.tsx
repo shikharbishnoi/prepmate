@@ -118,7 +118,6 @@ export default function FlashcardPage({ params }: { params: Promise<{ topicId: s
                 </Button>
                 <Button
                   variant="default"
-                  className="bg-blue-600 hover:bg-blue-700"
                   onClick={() => handleGrade(4)}
                   disabled={submitReviewMutation.isPending}
                 >
@@ -126,7 +125,6 @@ export default function FlashcardPage({ params }: { params: Promise<{ topicId: s
                 </Button>
                 <Button
                   variant="default"
-                  className="bg-green-600 hover:bg-green-700"
                   onClick={() => handleGrade(5)}
                   disabled={submitReviewMutation.isPending}
                 >

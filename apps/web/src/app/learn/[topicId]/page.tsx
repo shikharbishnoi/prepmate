@@ -108,9 +108,7 @@ export default function LearnPage({ params }: { params: Promise<{ topicId: strin
               return (
                 <Card
                   key={item.id}
-                  className={
-                    isCompleted ? 'border-green-500/50 bg-green-50/50 dark:bg-green-950/10' : ''
-                  }
+                  className={isCompleted ? 'border-primary/50 bg-primary/10' : ''}
                 >
                   <CardHeader>
                     <CardTitle className="text-lg">Exercise {index + 1}</CardTitle>

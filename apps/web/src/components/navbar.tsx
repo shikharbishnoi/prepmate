@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useAuthStore } from '../store/auth-store';
 import { Button } from '@web/components/ui/button';
+import { ThemeToggle } from '@web/components/ui/theme-toggle';
 
 export function Navbar() {
   const { isAuthenticated, logout } = useAuthStore();
@@ -17,6 +18,7 @@ export function Navbar() {
         </div>
         <div className="flex flex-1 items-center justify-between space-x-2 md:justify-end">
           <nav className="flex items-center space-x-2">
+            <ThemeToggle />
             {isAuthenticated ? (
               <>
                 <Button variant="ghost" asChild>
