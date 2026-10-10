@@ -1,7 +1,7 @@
 'use client';
 
 import { forwardRef, useImperativeHandle } from 'react';
-import { motion, useAnimation } from 'framer-motion';
+import { motion, useMotionValue, useTransform } from 'framer-motion';
 import { cn } from '@web/lib/utils';
 
 export type OrbState = 'idle' | 'speaking' | 'listening' | 'processing';
@@ -16,29 +16,38 @@ interface AIOrbProps {
 }
 
 export const AIOrb = forwardRef<AIOrbHandle, AIOrbProps>(({ state, className }, ref) => {
-  const controls = useAnimation();
+  // 1. Create a raw motion value that sits outside React's render cycle
+  const volumeNode = useMotionValue(0);
 
-  useImperativeHandle(ref, () => ({
-    setAmplitude: (volume: number) => {
-      // Instantly apply scale using controls.set() to bypass React render cycle
-      controls.set({
-        scale: 1 + (volume / 255) * 0.4,
-        opacity: 0.8 + (volume / 255) * 0.2,
-      });
-    },
-  }));
+  // 2. Transform the raw 0-255 volume into scale and opacity values
+  const dynamicScale = useTransform(volumeNode, [0, 255], [1, 1.4]);
+  const dynamicOpacity = useTransform(volumeNode, [0, 255], [0.8, 1]);
 
-  // Define animation variants for the orb
+  useImperativeHandle(
+    ref,
+    () => ({
+      setAmplitude: (volume: number) => {
+        // 3. Inject the volume directly into the motion node
+        // If not speaking, force it to 0 so background noise doesn't twitch the orb
+        if (state === 'speaking') {
+          volumeNode.set(volume);
+        } else {
+          volumeNode.set(0);
+        }
+      },
+    }),
+    [state, volumeNode],
+  );
+
   const variants = {
     idle: {
       scale: 1,
       opacity: 0.6,
-      boxShadow: '0px 0px 20px 0px rgba(139, 92, 246, 0.4)', // soft violet
+      boxShadow: '0px 0px 20px 0px rgba(139, 92, 246, 0.4)',
       transition: { duration: 2, repeat: Infinity, repeatType: 'reverse' as const },
     },
     speaking: {
-      scale: [1, 1.05, 1],
-      opacity: [0.7, 0.85, 0.7],
+      // Removed scale and opacity. The style prop handles these now.
       boxShadow: [
         '0px 0px 30px 10px rgba(59, 130, 246, 0.6)',
         '0px 0px 40px 15px rgba(59, 130, 246, 0.8)',
@@ -50,7 +59,7 @@ export const AIOrb = forwardRef<AIOrbHandle, AIOrbProps>(({ state, className }, 
       scale: [1, 1.05, 1],
       opacity: [0.5, 0.9, 0.5],
       boxShadow: [
-        '0px 0px 20px 5px rgba(16, 185, 129, 0.3)', // emerald
+        '0px 0px 20px 5px rgba(16, 185, 129, 0.3)',
         '0px 0px 40px 15px rgba(16, 185, 129, 0.6)',
         '0px 0px 20px 5px rgba(16, 185, 129, 0.3)',
       ],
@@ -59,24 +68,19 @@ export const AIOrb = forwardRef<AIOrbHandle, AIOrbProps>(({ state, className }, 
     processing: {
       scale: [1, 1.1, 1],
       opacity: 0.8,
-      boxShadow: '0px 0px 30px 10px rgba(245, 158, 11, 0.6)', // amber
+      boxShadow: '0px 0px 30px 10px rgba(245, 158, 11, 0.6)',
       rotate: [0, 360],
       transition: { duration: 2, repeat: Infinity, ease: 'linear' as const },
     },
   };
 
-  // When speaking, imperative controls take priority over variants.
-  // The variant provides a subtle baseline; pulse() overrides it on each word.
-  const animateProp = state === 'speaking' ? controls : state;
-
   return (
     <div className={cn('relative flex items-center justify-center', className)}>
-      {/* Background glow layers */}
       <motion.div
         className="absolute w-24 h-24 rounded-full mix-blend-screen filter blur-xl"
         variants={variants}
         initial="idle"
-        animate={animateProp}
+        animate={state}
         style={{
           background: 'radial-gradient(circle, rgba(139,92,246,1) 0%, rgba(59,130,246,0) 70%)',
         }}
@@ -85,20 +89,21 @@ export const AIOrb = forwardRef<AIOrbHandle, AIOrbProps>(({ state, className }, 
         className="absolute w-16 h-16 rounded-full mix-blend-screen filter blur-md"
         variants={variants}
         initial="idle"
-        animate={animateProp}
+        animate={state}
         style={{
           background: 'radial-gradient(circle, rgba(236,72,153,1) 0%, rgba(168,85,247,0) 70%)',
         }}
       />
-      {/* Core orb */}
       <motion.div
         className={cn(
           'relative z-10 w-12 h-12 rounded-full bg-white/90',
-          state === 'speaking' && 'animate-pulse',
+          // REMOVED: state === 'speaking' && 'animate-pulse'
+          // CSS animations break Framer Motion inline styles
         )}
         variants={variants}
         initial="idle"
-        animate={animateProp}
+        animate={state}
+        style={state === 'speaking' ? { scale: dynamicScale, opacity: dynamicOpacity } : {}}
       />
     </div>
   );
