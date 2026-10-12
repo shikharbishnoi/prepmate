@@ -80,8 +80,10 @@ export function InterviewerPanel({
         </h2>
       </div>
 
-      <div className="flex flex-1 flex-col items-center justify-center gap-10 py-10">
-        <div className="flex items-center justify-center py-6">{orbSlot || children}</div>
+      <div className="flex flex-1 flex-col items-center justify-center gap-12 py-10 md:gap-16">
+        <div className="flex items-center justify-center min-h-[280px] w-full py-6">
+          {orbSlot || children}
+        </div>
         <p
           className="max-w-xl text-center text-2xl leading-snug font-medium text-balance text-foreground"
           aria-live="polite"
