@@ -30,12 +30,17 @@ enum InterviewStatus {
 // -----------------------------------------------------------------------------
 
 model User {
-  id           Int      @id @default(autoincrement())
-  email        String   @unique
-  name         String
-  passwordHash String
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id                  Int       @id @default(autoincrement())
+  email               String    @unique
+  name                String
+  passwordHash        String
+  currentStreak       Int       @default(0)
+  longestStreak       Int       @default(0)
+  lastActiveAt        DateTime?
+  lastAccessedTopicId Int?
+  lastAccessedTopic   Topic?    @relation("UserLastAccessedTopic", fields: [lastAccessedTopicId], references: [id])
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
 
   topicSelections   TopicSelection[]
   reviewStates      ReviewState[]
@@ -47,6 +52,8 @@ model Skill {
   id        Int      @id @default(autoincrement())
   name      String
   slug      String   @unique
+  icon      String?
+  level     String?
   createdAt DateTime @default(now())
 
   topics             Topic[]
@@ -65,10 +72,11 @@ model Topic {
   orderIndex        Int      @default(0)
   createdAt         DateTime @default(now())
 
-  skill           Skill            @relation(fields: [skillId], references: [id])
-  items           Item[]
-  topicSelections TopicSelection[]
-  reviewStates    ReviewState[]
+  skill               Skill            @relation(fields: [skillId], references: [id])
+  items               Item[]
+  topicSelections     TopicSelection[]
+  reviewStates        ReviewState[]
+  lastAccessedByUsers User[]           @relation("UserLastAccessedTopic")
 
   @@index([skillId])
 }

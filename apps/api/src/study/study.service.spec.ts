@@ -54,15 +54,18 @@ describe('StudyService', () => {
       vi.spyOn(core, 'createDefaultState').mockReturnValue(mockState);
 
       vi.mocked(prisma.topicSelection.create).mockResolvedValue({
+        id: 1,
         userId: 1,
         topicId: 10,
         createdAt: new Date(),
       });
       vi.mocked(prisma.reviewState.create).mockResolvedValue({
+        id: 1,
         userId: 1,
         topicId: 10,
         ...mockState,
         nextDueAt: new Date(),
+        updatedAt: new Date(),
       });
 
       const result = await service.enroll(1, 10);
@@ -87,6 +90,7 @@ describe('StudyService', () => {
 
     it('should throw ConflictException if already enrolled', async () => {
       vi.mocked(prisma.topicSelection.findUnique).mockResolvedValue({
+        id: 1,
         userId: 1,
         topicId: 10,
         createdAt: new Date(),
