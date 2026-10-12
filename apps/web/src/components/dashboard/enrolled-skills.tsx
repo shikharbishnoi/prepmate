@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { Braces, Code2, Cpu, Database, Network, Plus } from 'lucide-react';
+import { Braces, Code2, Cpu, Database, Layout, Network, Plus, Server, Shield } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Badge } from '@web/components/ui/badge';
 import { Button } from '@web/components/ui/button';
@@ -20,6 +20,9 @@ const icons: Record<SkillTrack['icon'], LucideIcon> = {
   database: Database,
   braces: Braces,
   cpu: Cpu,
+  layout: Layout,
+  server: Server,
+  shield: Shield,
 };
 
 export interface EnrolledSkillsProps {

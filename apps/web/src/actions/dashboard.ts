@@ -23,7 +23,7 @@ export type InterviewSessionItem = {
 export type SkillTrack = {
   id: string;
   name: string;
-  icon: 'code' | 'network' | 'database' | 'braces' | 'cpu';
+  icon: 'code' | 'network' | 'database' | 'braces' | 'cpu' | 'layout' | 'server' | 'shield';
   level: string;
   acquired: number;
   total: number;
@@ -271,7 +271,16 @@ export async function getDashboardMetrics(userId: number): Promise<DashboardMetr
     orderBy: { id: 'asc' },
   });
 
-  const allowedIcons = ['code', 'network', 'database', 'braces', 'cpu'] as const;
+  const allowedIcons = [
+    'code',
+    'network',
+    'database',
+    'braces',
+    'cpu',
+    'layout',
+    'server',
+    'shield',
+  ] as const;
   type IconType = (typeof allowedIcons)[number];
 
   const skillTracks: SkillTrack[] = skillsWithTopics.map((skill) => {
