@@ -3,11 +3,40 @@ import { ArrowRight, BookOpen } from 'lucide-react';
 import { buttonVariants } from '@web/components/ui/button';
 import { Card, CardContent } from '@web/components/ui/card';
 import { Progress } from '@web/components/ui/progress';
-import { nextLesson } from '@web/lib/dashboard-data';
 import { cn } from '@web/lib/utils';
+import type { NextLesson } from '@web/actions/dashboard';
 
-export function ContinueLesson() {
-  const topicId = nextLesson.topicId || 'react-basics';
+export interface ContinueLessonProps {
+  nextLesson: NextLesson | null;
+}
+
+export function ContinueLesson({ nextLesson }: ContinueLessonProps) {
+  if (!nextLesson) {
+    return (
+      <Card className="gap-0 py-0 shadow-none">
+        <CardContent className="flex flex-col items-center gap-3 p-6 text-center">
+          <BookOpen className="size-8 stroke-1 text-muted-foreground/60" aria-hidden="true" />
+          <div className="flex flex-col gap-1">
+            <h2 className="text-base font-semibold tracking-tight text-foreground">
+              No active lesson
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Select a topic from the curriculum to begin studying.
+            </p>
+          </div>
+          <Link
+            href="/study"
+            className={cn(buttonVariants({ variant: 'default', size: 'sm' }), 'w-full')}
+          >
+            Explore topics
+            <ArrowRight data-icon="inline-end" aria-hidden="true" />
+          </Link>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const topicId = nextLesson.topicId || '1';
 
   return (
     <Card className="gap-0 py-0 shadow-none">

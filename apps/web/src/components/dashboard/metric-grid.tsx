@@ -4,7 +4,20 @@ import type { LucideIcon } from 'lucide-react';
 import { Badge } from '@web/components/ui/badge';
 import { Card, CardContent } from '@web/components/ui/card';
 import { Progress } from '@web/components/ui/progress';
-import { metrics } from '@web/lib/dashboard-data';
+
+export interface DashboardMetricsProps {
+  metrics: {
+    dueToday: number;
+    inRetryLoop: number;
+    mastered: number;
+    masteredDelta: number;
+    avgScore: number;
+    sessions: number;
+    coverage: number;
+    activeTracks: number;
+    recentScores?: number[];
+  };
+}
 
 type MetricCardProps = {
   label: string;
@@ -32,7 +45,7 @@ function MetricCard({ label, icon: Icon, value, caption, footer }: MetricCardPro
   );
 }
 
-export function MetricGrid() {
+export function MetricGrid({ metrics }: DashboardMetricsProps) {
   return (
     <section
       aria-label="Retention and articulation metrics"
@@ -51,7 +64,10 @@ export function MetricGrid() {
         }
         caption={
           <div className="flex items-center gap-2">
-            <Badge variant="destructive" className="font-mono text-[11px]">
+            <Badge
+              variant={metrics.inRetryLoop > 0 ? 'destructive' : 'secondary'}
+              className="font-mono text-[11px]"
+            >
               {metrics.inRetryLoop} in retry loop
             </Badge>
             <span>Next refresh in 4h</span>
@@ -90,7 +106,7 @@ export function MetricGrid() {
           </>
         }
         caption={<span>Across {metrics.sessions} completed sessions</span>}
-        footer={<ScoreSparkline />}
+        footer={<ScoreSparkline scores={metrics.recentScores} />}
       />
       <MetricCard
         label="Curriculum coverage"
@@ -110,16 +126,16 @@ export function MetricGrid() {
   );
 }
 
-const recentScores = [3.4, 3.6, 3.5, 3.9, 3.8, 4.0, 3.6, 4.1, 4.3, 4.6, 3.8, 4.5];
+function ScoreSparkline({ scores }: { scores?: number[] }) {
+  const displayScores = scores && scores.length > 0 ? scores : [3.5, 3.8, 4.0, 4.2];
 
-function ScoreSparkline() {
   return (
     <div className="flex h-6 items-end gap-1" aria-hidden="true">
-      {recentScores.map((score, i) => (
+      {displayScores.map((score, i) => (
         <span
           key={i}
           className="flex-1 rounded-[2px] bg-muted-foreground/30 last:bg-primary"
-          style={{ height: `${Math.max(15, ((score - 3) / 2) * 100)}%` }}
+          style={{ height: `${Math.max(15, Math.min(100, ((score - 1) / 4) * 100))}%` }}
         />
       ))}
     </div>

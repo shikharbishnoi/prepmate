@@ -7,9 +7,14 @@ import { Button } from '@web/components/ui/button';
 import { Card, CardContent, CardHeader } from '@web/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@web/components/ui/tabs';
 import { cn } from '@web/lib/utils';
-import { interviewSessions, studyQueue, type StudyTopic } from '@web/lib/dashboard-data';
+import type { InterviewSessionItem, StudyTopic } from '@web/actions/dashboard';
 
-export function WorkspacePanel() {
+export interface WorkspacePanelProps {
+  studyQueue: StudyTopic[];
+  interviewSessions: InterviewSessionItem[];
+}
+
+export function WorkspacePanel({ studyQueue, interviewSessions }: WorkspacePanelProps) {
   return (
     <Card className="gap-0 py-0 shadow-none">
       <Tabs defaultValue="queue" className="gap-0">
@@ -40,10 +45,10 @@ export function WorkspacePanel() {
 
         <CardContent className="p-0">
           <TabsContent value="queue">
-            <StudyQueueTable />
+            <StudyQueueTable studyQueue={studyQueue} />
           </TabsContent>
           <TabsContent value="interviews">
-            <InterviewList />
+            <InterviewList interviewSessions={interviewSessions} />
           </TabsContent>
         </CardContent>
       </Tabs>
@@ -57,7 +62,22 @@ const statusStyles: Record<StudyTopic['status'], string> = {
   overdue: 'text-foreground font-medium',
 };
 
-function StudyQueueTable() {
+function StudyQueueTable({ studyQueue }: { studyQueue: StudyTopic[] }) {
+  if (studyQueue.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
+        <Clock className="mb-2 size-8 stroke-1 text-muted-foreground/60" aria-hidden="true" />
+        <p className="text-sm font-medium text-foreground">All caught up!</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          No topics are currently due for review. You can explore new topics in the curriculum.
+        </p>
+        <Button size="sm" variant="outline" className="mt-4" asChild>
+          <Link href="/study">Explore topics</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
@@ -133,7 +153,22 @@ function StudyQueueTable() {
   );
 }
 
-function InterviewList() {
+function InterviewList({ interviewSessions }: { interviewSessions: InterviewSessionItem[] }) {
+  if (interviewSessions.length === 0) {
+    return (
+      <div className="flex flex-col items-center justify-center p-8 text-center text-muted-foreground">
+        <Mic className="mb-2 size-8 stroke-1 text-muted-foreground/60" aria-hidden="true" />
+        <p className="text-sm font-medium text-foreground">No interview history yet</p>
+        <p className="mt-1 text-xs text-muted-foreground">
+          Complete your first mock interview simulation to receive AI feedback and scoring insights.
+        </p>
+        <Button size="sm" variant="outline" className="mt-4" asChild>
+          <Link href="/interviews">Launch Simulator</Link>
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <ul className="divide-y divide-border">
       {interviewSessions.map((session) => (

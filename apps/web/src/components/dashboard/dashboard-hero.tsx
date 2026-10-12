@@ -2,9 +2,22 @@ import Link from 'next/link';
 import { Flame, Mic, Timer } from 'lucide-react';
 import { Badge } from '@web/components/ui/badge';
 import { Button } from '@web/components/ui/button';
-import { dueReviewCount, user } from '@web/lib/dashboard-data';
 
-export function DashboardHero() {
+export interface DashboardHeroProps {
+  user: {
+    firstName: string;
+    streakDays: number;
+  };
+  dueReviewCount: number;
+}
+
+export function DashboardHero({ user, dueReviewCount }: DashboardHeroProps) {
+  const todayFormatted = new Intl.DateTimeFormat('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+  }).format(new Date());
+
   return (
     <section
       aria-labelledby="welcome-heading"
@@ -12,7 +25,7 @@ export function DashboardHero() {
     >
       <div className="flex flex-col gap-2">
         <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-          Monday, October 12
+          {todayFormatted}
         </p>
         <div className="flex flex-wrap items-center gap-3">
           <h1 id="welcome-heading" className="text-2xl font-semibold tracking-tight text-balance">
