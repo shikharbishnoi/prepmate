@@ -13,6 +13,9 @@ import { Card, CardHeader, CardTitle, CardContent } from '@web/components/ui/car
 import { Button } from '@web/components/ui/button';
 import { AIOrb, OrbState, AIOrbHandle } from '@web/components/ui/ai-orb';
 import { CheckCircle2, Loader2 } from 'lucide-react';
+import { HeaderBar } from '@web/components/simulator/header-bar';
+import { InterviewerPanel } from '@web/components/simulator/interviewer-panel';
+import { CandidatePanel } from '@web/components/simulator/candidate-panel';
 
 type SessionState = 'INTERVIEWER_SPEAKING' | 'USER_TURN' | 'PROCESSING' | 'COMPLETED';
 
@@ -69,6 +72,15 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
   // State Machine
   const [sessionState, setSessionState] = useState<SessionState>('INTERVIEWER_SPEAKING');
   const [ttsEngine, setTtsEngine] = useState<'neural' | 'native'>('neural');
+
+  // Session Timer
+  const [elapsedSeconds, setElapsedSeconds] = useState(0);
+
+  useEffect(() => {
+    if (sessionState === 'COMPLETED' || data?.session?.status === 'COMPLETED') return;
+    const interval = setInterval(() => setElapsedSeconds((s) => s + 1), 1000);
+    return () => clearInterval(interval);
+  }, [sessionState, data?.session?.status]);
 
   // Transcript: final accumulated text (only finalized results)
   const [transcript, setTranscript] = useState('');
@@ -461,6 +473,30 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
     );
   }, [sessionId, currentQuestion, currentQuestionIndex, sessionQuestions.length, submitMutation]);
 
+  const handleSkip = useCallback(() => {
+    setSessionState('PROCESSING');
+    submitMutation.mutate(
+      {
+        sessionId,
+        interviewQuestionId: currentQuestion.id,
+        transcript: '(Skipped)',
+      },
+      {
+        onSuccess: () => {
+          if (currentQuestionIndex + 1 < sessionQuestions.length) {
+            setCurrentQuestionIndex((prev) => prev + 1);
+          } else {
+            triggerFinalEvaluation();
+          }
+        },
+        onError: () => {
+          toast.error('Failed to skip question.');
+          setSessionState('USER_TURN');
+        },
+      },
+    );
+  }, [sessionId, currentQuestion, currentQuestionIndex, sessionQuestions.length, submitMutation]);
+
   const triggerFinalEvaluation = () => {
     setSessionState('COMPLETED');
     evaluateMutation.mutate(sessionId, {
@@ -555,57 +591,39 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
     : transcript;
 
   return (
-    <div className="container mx-auto max-w-3xl px-4 py-12 flex flex-col items-center justify-center min-h-[80vh] space-y-12 relative">
-      {/* Engine Toggle */}
-      <div className="absolute top-4 right-4">
-        <Button
-          variant="outline"
-          size="sm"
-          className="text-xs"
-          onClick={() => setTtsEngine((prev) => (prev === 'neural' ? 'native' : 'neural'))}
-        >
-          Engine: {ttsEngine === 'neural' ? 'Neural' : 'Native'}
-        </Button>
-      </div>
+    <div className="flex min-h-[calc(100vh-4rem)] flex-col bg-background">
+      <HeaderBar
+        elapsedSeconds={elapsedSeconds}
+        currentQuestionIndex={currentQuestionIndex}
+        totalQuestions={sessionQuestions.length}
+        onEndInterview={triggerFinalEvaluation}
+      />
 
-      {/* State Badge */}
-      <div className="bg-muted px-4 py-1 rounded-full text-sm font-semibold tracking-widest uppercase text-muted-foreground">
-        {sessionState === 'INTERVIEWER_SPEAKING'
-          ? 'AI is speaking...'
-          : sessionState === 'USER_TURN'
-            ? 'Listening...'
-            : 'Processing...'}
-      </div>
-
-      {/* The AI Orb */}
-      <div className="py-12">
-        <AIOrb ref={orbRef} state={orbState} className="scale-150" />
-      </div>
-
-      {/* Active Question Context */}
-      <div className="text-center space-y-6 max-w-2xl w-full">
-        <h2 className="text-2xl font-medium leading-relaxed">"{currentQuestion?.promptText}"</h2>
-
-        {sessionState === 'USER_TURN' && (
-          <div className="animate-in slide-in-from-bottom-4 fade-in duration-700 pt-8 space-y-6 w-full">
-            <div className="p-4 rounded-xl border border-input bg-muted/10 min-h-[100px] text-left text-sm text-muted-foreground shadow-inner">
-              {displayTranscript || (
-                <span className="italic opacity-50">Speak now, the AI is listening...</span>
-              )}
-              {interimText && <span className="text-muted-foreground/50 italic"> ...</span>}
-            </div>
-
-            <Button
-              size="lg"
-              className="w-full h-16 text-lg rounded-full shadow-xl transition-all hover:scale-[1.02]"
-              onClick={handleDoneAnswering}
-              disabled={submitMutation.isPending}
-            >
-              I'm Done Answering
-            </Button>
-          </div>
-        )}
-      </div>
+      <main className="mx-auto flex w-full max-w-7xl flex-1 flex-col p-4 md:p-6">
+        <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
+          <InterviewerPanel
+            promptText={currentQuestion?.promptText || ''}
+            difficulty="Medium"
+            category="Technical"
+            voiceEngine={ttsEngine}
+            onVoiceEngineChange={setTtsEngine}
+            isSpeaking={sessionState === 'INTERVIEWER_SPEAKING'}
+            orbSlot={<AIOrb ref={orbRef} state={orbState} className="scale-125 md:scale-150" />}
+          />
+          <CandidatePanel
+            transcript={transcript}
+            interimText={interimText}
+            sessionState={sessionState}
+            handleSubmit={handleDoneAnswering}
+            handleSkip={handleSkip}
+            isSubmitting={submitMutation.isPending}
+            onTypedAnswerChange={(text) => {
+              setTranscript(text);
+              transcriptRef.current = text;
+            }}
+          />
+        </div>
+      </main>
     </div>
   );
 }
