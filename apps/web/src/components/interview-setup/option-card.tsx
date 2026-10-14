@@ -1,4 +1,4 @@
-import { Check, type LucideIcon } from 'lucide-react';
+import { Check } from 'lucide-react';
 import { cn } from '@web/lib/utils';
 
 type OptionCardProps = {
@@ -8,7 +8,7 @@ type OptionCardProps = {
   onSelect: (value: string) => void;
   title: string;
   description?: string;
-  icon?: LucideIcon;
+  icon?: React.ComponentType<{ className?: string; 'aria-hidden'?: string }>;
   meta?: string;
   size?: 'default' | 'large';
   className?: string;

@@ -1,61 +1,126 @@
 'use client';
 
-import { useMemo, useState, type FormEvent } from 'react';
-import { useRouter } from 'next/navigation';
-import { toast } from 'sonner';
-import { ArrowLeft, ArrowRight, Info, Loader2, Search } from 'lucide-react';
+import { useMemo, useState, useTransition } from 'react';
+import {
+  ArrowLeft,
+  ArrowRight,
+  BookOpen,
+  Bot,
+  ClipboardCheck,
+  Code2,
+  Info,
+  Loader2,
+  Search,
+} from 'lucide-react';
 import { Button } from '@web/components/ui/button';
-import { useAuthStore } from '@web/store/auth-store';
-import { useStartInterview } from '@web/hooks/use-interviews';
-import { useSkills } from '@web/hooks/use-study';
+import { startInterviewSession } from '@web/actions/interview';
 import { OptionCard } from './option-card';
 import { SetupSection } from './setup-section';
-import { findOption, focuses, modes, skills as staticSkills, tiers } from './setup-options';
 
-// Map skill value from setup-options to API skill data by slug/name match
-function resolveSkillId(
-  apiSkills: Array<{ id: number; name: string; slug?: string }> | undefined,
-  value: string,
-): number | null {
-  if (!apiSkills) return null;
-  // Try slug match first, then name match
-  const match =
-    apiSkills.find((s) => s.slug === value) ||
-    apiSkills.find((s) => s.name.toLowerCase().replace(/\s+/g, '-') === value) ||
-    apiSkills.find((s) => s.name.toLowerCase().includes(value.toLowerCase().split('-')[0]));
-  return match?.id ?? null;
+// ---------------------------------------------------------------------------
+// Static option data (tiers, focuses, modes stay static — not from DB)
+// ---------------------------------------------------------------------------
+type StaticOption = {
+  value: string;
+  title: string;
+  description: string;
+  meta?: string;
+  icon?: React.ComponentType<{ className?: string }>;
+};
+
+const tiers: StaticOption[] = [
+  { value: 'easy', meta: 'Tier 1', title: 'Easy', description: 'Core concepts and definitions.' },
+  {
+    value: 'medium',
+    meta: 'Tier 2',
+    title: 'Medium',
+    description: 'Applied problems and design trade-offs.',
+  },
+  {
+    value: 'hard',
+    meta: 'Tier 3',
+    title: 'Hard',
+    description: 'Complex scenarios and edge cases.',
+  },
+];
+
+const focuses: StaticOption[] = [
+  {
+    value: 'conceptual',
+    title: 'Conceptual',
+    description: 'Theory & architecture. Explain the why behind decisions.',
+    icon: BookOpen,
+  },
+  {
+    value: 'practical',
+    title: 'Practical',
+    description: 'Code & execution. Walk through implementation details.',
+    icon: Code2,
+  },
+];
+
+const modes: StaticOption[] = [
+  {
+    value: 'voice',
+    meta: 'Recommended',
+    title: 'AI Voice Simulator',
+    description:
+      'Real-time voice conversation with the AI Orb. Adaptive follow-ups based on your answers.',
+    icon: Bot,
+  },
+  {
+    value: 'text',
+    meta: 'Text-based',
+    title: 'Self-Assessment',
+    description:
+      'Manual pacing with standardized grading rubrics. Review and score at your own speed.',
+    icon: ClipboardCheck,
+  },
+];
+
+// ---------------------------------------------------------------------------
+// Props — real DB skills passed in from the async Server Component
+// ---------------------------------------------------------------------------
+export type SkillRow = {
+  id: number;
+  name: string;
+  slug: string;
+  icon: string | null;
+  level: string | null;
+};
+
+export interface InterviewSetupFormProps {
+  skills: SkillRow[];
 }
 
-export function InterviewSetupForm() {
-  const router = useRouter();
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
+const SKILLS_PER_PAGE = 6;
 
-  const [skill, setSkill] = useState('frontend');
+export function InterviewSetupForm({ skills }: InterviewSetupFormProps) {
+  const [isPending, startTransition] = useTransition();
+
+  const [selectedSkillId, setSelectedSkillId] = useState<number>(skills[0]?.id ?? 0);
   const [tier, setTier] = useState('medium');
-  const [focus, setFocus] = useState('conceptual');
-  const [mode, setMode] = useState('voice');
+  const [focus, setFocus] = useState<'conceptual' | 'practical'>('conceptual');
+  const [mode, setMode] = useState<'voice' | 'text'>('voice');
   const [skillQuery, setSkillQuery] = useState('');
   const [skillPage, setSkillPage] = useState(1);
-  const [isLaunching, setIsLaunching] = useState(false);
-  const skillsPerPage = 6;
 
-  const { data: apiSkills } = useSkills();
-  const startMutation = useStartInterview();
-
+  // Filter skills by search query
   const filteredSkills = useMemo(() => {
-    const query = skillQuery.trim().toLowerCase();
-    return staticSkills.filter(
-      (option) =>
-        !query ||
-        option.title.toLowerCase().includes(query) ||
-        option.description.toLowerCase().includes(query),
+    const q = skillQuery.trim().toLowerCase();
+    if (!q) return skills;
+    return skills.filter(
+      (s) => s.name.toLowerCase().includes(q) || (s.level ?? '').toLowerCase().includes(q),
     );
-  }, [skillQuery]);
+  }, [skills, skillQuery]);
 
-  const skillPageCount = Math.ceil(filteredSkills.length / skillsPerPage);
+  const pageCount = Math.ceil(filteredSkills.length / SKILLS_PER_PAGE);
   const visibleSkills = filteredSkills.slice(
-    (skillPage - 1) * skillsPerPage,
-    skillPage * skillsPerPage,
+    (skillPage - 1) * SKILLS_PER_PAGE,
+    skillPage * SKILLS_PER_PAGE,
   );
 
   function handleSkillQueryChange(value: string) {
@@ -63,61 +128,46 @@ export function InterviewSetupForm() {
     setSkillPage(1);
   }
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-
-    // Validate auth
-    if (!isAuthenticated) {
-      toast.error('Please log in to start an interview session.');
-      router.push('/login');
-      return;
-    }
-
-    setIsLaunching(true);
-
-    // Attempt to resolve real skill ID from the API, fallback to first available
-    const resolvedSkillId = resolveSkillId(apiSkills, skill) ?? apiSkills?.[0]?.id;
-
-    if (resolvedSkillId) {
-      startMutation.mutate([resolvedSkillId], {
-        onSuccess: (data) => {
-          const sessionId = data.sessionId;
-          if (mode === 'voice') {
-            router.push(`/simulator/${sessionId}`);
-          } else {
-            router.push(`/interviews/${sessionId}`);
-          }
-        },
-        onError: () => {
-          toast.error('Failed to start interview session. Please try again.');
-          setIsLaunching(false);
-        },
-      });
-    } else {
-      // Fallback: navigate with query params so /simulator or /interviews page can handle setup
-      if (mode === 'voice') {
-        router.push(`/simulator/new?skill=${skill}&tier=${tier}&focus=${focus}`);
-      } else {
-        router.push(`/interviews/new?skill=${skill}&tier=${tier}&focus=${focus}`);
-      }
-    }
-  }
+  // Build summary badges
+  const selectedSkillName = skills.find((s) => s.id === selectedSkillId)?.name;
+  const selectedTier = tiers.find((t) => t.value === tier);
+  const selectedFocus = focuses.find((f) => f.value === focus);
+  const selectedMode = modes.find((m) => m.value === mode);
 
   const summary = [
-    findOption(staticSkills, skill)?.title,
-    findOption(tiers, tier)?.meta,
-    findOption(focuses, focus)?.title,
-    findOption(modes, mode)?.title,
+    selectedSkillName,
+    selectedTier?.meta,
+    selectedFocus?.title,
+    selectedMode?.title,
   ].filter(Boolean) as string[];
+
+  // Submit → call Server Action (redirect is handled inside the action)
+  function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selectedSkillId || isPending) return;
+
+    startTransition(async () => {
+      await startInterviewSession({
+        skillId: selectedSkillId,
+        tier,
+        type: focus,
+        mode,
+      });
+    });
+  }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-6">
+      {/* ------------------------------------------------------------------ */}
+      {/* Step 01 — Target Skill                                              */}
+      {/* ------------------------------------------------------------------ */}
       <SetupSection
         step="01"
         title="Target Skill"
         description="Choose the domain you want to be evaluated on."
       >
         <div className="flex flex-col gap-4">
+          {/* Search box */}
           <label className="relative block">
             <span className="sr-only">Search skills</span>
             <Search
@@ -127,25 +177,28 @@ export function InterviewSetupForm() {
             <input
               type="search"
               value={skillQuery}
-              onChange={(event) => handleSkillQueryChange(event.target.value)}
+              onChange={(e) => handleSkillQueryChange(e.target.value)}
               placeholder="Search skills..."
               className="h-11 w-full rounded-xl border border-border bg-background pr-4 pl-10 text-sm outline-none transition-colors placeholder:text-muted-foreground focus:border-ring focus:ring-3 focus:ring-ring/20"
             />
           </label>
 
+          {/* Skill cards */}
           {visibleSkills.length > 0 ? (
             <div
               role="radiogroup"
               aria-labelledby="section-01"
               className="grid gap-3 sm:grid-cols-2"
             >
-              {visibleSkills.map((option) => (
+              {visibleSkills.map((skill) => (
                 <OptionCard
-                  key={option.value}
+                  key={skill.id}
                   name="skill"
-                  {...option}
-                  checked={skill === option.value}
-                  onSelect={setSkill}
+                  value={String(skill.id)}
+                  title={skill.name}
+                  description={skill.level ?? undefined}
+                  checked={selectedSkillId === skill.id}
+                  onSelect={() => setSelectedSkillId(skill.id)}
                 />
               ))}
             </div>
@@ -155,11 +208,12 @@ export function InterviewSetupForm() {
             </p>
           )}
 
-          {skillPageCount > 1 && (
+          {/* Pagination */}
+          {pageCount > 1 && (
             <div className="flex items-center justify-between gap-3" aria-label="Skill pagination">
               <p className="text-xs text-muted-foreground">
-                Showing {(skillPage - 1) * skillsPerPage + 1}–
-                {Math.min(skillPage * skillsPerPage, filteredSkills.length)} of{' '}
+                Showing {(skillPage - 1) * SKILLS_PER_PAGE + 1}–
+                {Math.min(skillPage * SKILLS_PER_PAGE, filteredSkills.length)} of{' '}
                 {filteredSkills.length} skills
               </p>
               <div className="flex items-center gap-2">
@@ -169,21 +223,21 @@ export function InterviewSetupForm() {
                   size="sm"
                   aria-label="Previous skills"
                   disabled={skillPage === 1}
-                  onClick={() => setSkillPage((page) => page - 1)}
+                  onClick={() => setSkillPage((p) => p - 1)}
                 >
                   <ArrowLeft data-icon="inline-start" aria-hidden="true" />
                   Previous
                 </Button>
                 <span className="text-xs text-muted-foreground" aria-live="polite">
-                  Page {skillPage} of {skillPageCount}
+                  Page {skillPage} of {pageCount}
                 </span>
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
                   aria-label="Next skills"
-                  disabled={skillPage === skillPageCount}
-                  onClick={() => setSkillPage((page) => page + 1)}
+                  disabled={skillPage === pageCount}
+                  onClick={() => setSkillPage((p) => p + 1)}
                 >
                   Next
                   <ArrowRight data-icon="inline-end" aria-hidden="true" />
@@ -194,6 +248,9 @@ export function InterviewSetupForm() {
         </div>
       </SetupSection>
 
+      {/* ------------------------------------------------------------------ */}
+      {/* Step 02 — Difficulty Tier                                           */}
+      {/* ------------------------------------------------------------------ */}
       <SetupSection
         step="02"
         title="Difficulty Tier"
@@ -204,7 +261,10 @@ export function InterviewSetupForm() {
             <OptionCard
               key={option.value}
               name="tier"
-              {...option}
+              value={option.value}
+              title={option.title}
+              description={option.description}
+              meta={option.meta}
               checked={tier === option.value}
               onSelect={setTier}
             />
@@ -212,6 +272,9 @@ export function InterviewSetupForm() {
         </div>
       </SetupSection>
 
+      {/* ------------------------------------------------------------------ */}
+      {/* Step 03 — Question Focus                                            */}
+      {/* ------------------------------------------------------------------ */}
       <SetupSection
         step="03"
         title="Question Focus"
@@ -222,14 +285,20 @@ export function InterviewSetupForm() {
             <OptionCard
               key={option.value}
               name="focus"
-              {...option}
+              value={option.value}
+              title={option.title}
+              description={option.description}
+              icon={option.icon}
               checked={focus === option.value}
-              onSelect={setFocus}
+              onSelect={(v) => setFocus(v as 'conceptual' | 'practical')}
             />
           ))}
         </div>
       </SetupSection>
 
+      {/* ------------------------------------------------------------------ */}
+      {/* Step 04 — Interview Mode                                            */}
+      {/* ------------------------------------------------------------------ */}
       <SetupSection
         step="04"
         title="Interview Mode"
@@ -241,18 +310,25 @@ export function InterviewSetupForm() {
               key={option.value}
               name="mode"
               size="large"
-              {...option}
+              value={option.value}
+              title={option.title}
+              description={option.description}
+              meta={option.meta}
+              icon={option.icon}
               checked={mode === option.value}
-              onSelect={setMode}
+              onSelect={(v) => setMode(v as 'voice' | 'text')}
               className="min-h-56"
             />
           ))}
         </div>
       </SetupSection>
 
-      {/* Sticky Launch Bar */}
+      {/* ------------------------------------------------------------------ */}
+      {/* Sticky launch bar                                                   */}
+      {/* ------------------------------------------------------------------ */}
       <div className="sticky bottom-0 z-10 -mx-4 border-t border-border bg-background/85 px-4 pt-5 pb-6 backdrop-blur-md md:bottom-4 md:mx-0 md:mb-8 md:rounded-2xl md:border md:px-6 md:shadow-lg">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          {/* Summary chips */}
           <dl className="flex flex-wrap items-center gap-2 text-xs" aria-label="Session summary">
             {summary.map((item) => (
               <div
@@ -264,15 +340,17 @@ export function InterviewSetupForm() {
               </div>
             ))}
           </dl>
+
+          {/* Launch button — disabled while server action is in flight */}
           <Button
             type="submit"
-            disabled={isLaunching || startMutation.isPending}
+            disabled={isPending || !selectedSkillId}
             className="h-12 w-full gap-2 rounded-xl px-8 text-base md:w-auto"
           >
-            {isLaunching || startMutation.isPending ? (
+            {isPending ? (
               <>
                 <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                Launching
+                Launching…
               </>
             ) : (
               <>
@@ -282,6 +360,7 @@ export function InterviewSetupForm() {
             )}
           </Button>
         </div>
+
         {mode === 'voice' && (
           <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground md:justify-end">
             <Info className="size-3.5" aria-hidden="true" />

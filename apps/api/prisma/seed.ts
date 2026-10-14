@@ -584,6 +584,150 @@ SQL Injection allows attackers to tamper with backend database queries by inject
     },
   });
 
+  // Additional questions — 3 per skill so each simulator session has a full 3-question queue
+  // Frontend Architecture — 3 more
+  await prisma.interviewQuestion.createMany({
+    data: [
+      {
+        skillId: frontendSkill.id,
+        tier: 1,
+        promptText:
+          'What is the difference between controlled and uncontrolled components in React, and when would you prefer each approach?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Controlled: React state is source of truth',
+            'Uncontrolled: DOM manages state via ref',
+            'Prefer controlled for validation & derived state',
+          ],
+        }),
+      },
+      {
+        skillId: frontendSkill.id,
+        tier: 2,
+        promptText:
+          'Explain the role of memoization in React performance optimization. When should you use useMemo, useCallback, and React.memo?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'useMemo for expensive computations',
+            'useCallback for stable function references',
+            'React.memo prevents child re-renders on same props',
+            'Premature memoization adds overhead',
+          ],
+        }),
+      },
+      {
+        skillId: frontendSkill.id,
+        tier: 1,
+        promptText:
+          'What is the Virtual DOM in React and how does reconciliation determine what gets updated in the real DOM?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Virtual DOM is an in-memory representation',
+            'Diffing algorithm compares previous and next trees',
+            'Key prop used to track list items',
+            'Only changed nodes are committed to real DOM',
+          ],
+        }),
+      },
+    ],
+  });
+
+  // System Design — 3 more
+  await prisma.interviewQuestion.createMany({
+    data: [
+      {
+        skillId: systemDesignSkill.id,
+        tier: 1,
+        promptText:
+          'How does horizontal scaling differ from vertical scaling, and what tradeoffs do each introduce in a web application?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Vertical: more powerful single machine, hardware ceiling',
+            'Horizontal: more instances, requires stateless design',
+            'Load balancer needed for horizontal',
+            'Session affinity and distributed state challenges',
+          ],
+        }),
+      },
+      {
+        skillId: systemDesignSkill.id,
+        tier: 3,
+        promptText:
+          'Design a rate limiter for a public API. Walk through your choice of algorithm, storage backend, and how you handle distributed deployments.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Token bucket or sliding window algorithm',
+            'Redis for atomic counter operations',
+            'Per-user and per-IP policies',
+            'Race condition handling with Lua scripts or INCR+EXPIRE',
+          ],
+        }),
+      },
+      {
+        skillId: systemDesignSkill.id,
+        tier: 1,
+        promptText:
+          'What is the CAP theorem? Give a concrete example of a system that prioritizes CP and one that prioritizes AP.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Consistency, Availability, Partition tolerance — pick 2',
+            'CP example: HBase, Zookeeper (rejects requests on partition)',
+            'AP example: Cassandra, DynamoDB (serves stale data on partition)',
+            'Network partition is unavoidable in distributed systems',
+          ],
+        }),
+      },
+    ],
+  });
+
+  // Application Security — 3 more
+  await prisma.interviewQuestion.createMany({
+    data: [
+      {
+        skillId: securitySkill.id,
+        tier: 1,
+        promptText:
+          'What is Cross-Site Request Forgery (CSRF)? Explain how CSRF tokens and SameSite cookies mitigate this attack.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'CSRF forges authenticated requests from attacker-controlled origin',
+            'CSRF token validates request origin server-side',
+            'SameSite=Lax/Strict prevents cookies being sent cross-site',
+            'Double-submit cookie pattern',
+          ],
+        }),
+      },
+      {
+        skillId: securitySkill.id,
+        tier: 2,
+        promptText:
+          'Explain SQL Injection. What is a parameterized query and why does it prevent injection versus string concatenation?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Attacker injects SQL via unsanitized input',
+            'Parameterized queries separate code from data at the driver level',
+            'String concatenation treats user input as SQL syntax',
+            'Stored procedures also help but are not a silver bullet',
+          ],
+        }),
+      },
+      {
+        skillId: securitySkill.id,
+        tier: 3,
+        promptText:
+          'What is the difference between authentication and authorization? Describe a secure RBAC implementation for a multi-tenant SaaS application.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Authentication: proving identity',
+            'Authorization: permissions after identity is confirmed',
+            'RBAC: roles assigned to users, permissions assigned to roles',
+            'Row-level security for tenant isolation in DB',
+          ],
+        }),
+      },
+    ],
+  });
+
   // ---------------------------------------------------------------------------
   // 7. Interview Sessions & Responses (5 completed sessions for sparklines)
   // ---------------------------------------------------------------------------
