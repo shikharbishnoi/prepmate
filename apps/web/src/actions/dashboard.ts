@@ -1,3 +1,5 @@
+'use server';
+
 import { prisma } from '@web/lib/prisma';
 
 export type StudyTopic = {

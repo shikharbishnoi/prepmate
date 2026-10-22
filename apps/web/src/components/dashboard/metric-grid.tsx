@@ -127,11 +127,20 @@ export function MetricGrid({ metrics }: DashboardMetricsProps) {
 }
 
 function ScoreSparkline({ scores }: { scores?: number[] }) {
-  const displayScores = scores && scores.length > 0 ? scores : [3.5, 3.8, 4.0, 4.2];
+  if (!scores || scores.length === 0) {
+    return (
+      <div
+        className="flex h-6 items-center text-[10px] text-muted-foreground/60"
+        aria-hidden="true"
+      >
+        No sessions yet
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-6 items-end gap-1" aria-hidden="true">
-      {displayScores.map((score, i) => (
+      {scores.map((score, i) => (
         <span
           key={i}
           className="flex-1 rounded-[2px] bg-muted-foreground/30 last:bg-primary"

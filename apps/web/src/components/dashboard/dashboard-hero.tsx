@@ -37,8 +37,9 @@ export function DashboardHero({ user, dueReviewCount }: DashboardHeroProps) {
           </Badge>
         </div>
         <p className="text-sm text-muted-foreground text-pretty">
-          You have {dueReviewCount} cards due. Clearing them today keeps your retention curve above
-          90%.
+          {dueReviewCount > 0
+            ? `You have ${dueReviewCount} cards due. Clearing them today keeps your retention curve above 90%.`
+            : "You're all caught up! No cards are due right now. Great job keeping your retention on track."}
         </p>
       </div>
 
@@ -46,10 +47,12 @@ export function DashboardHero({ user, dueReviewCount }: DashboardHeroProps) {
         <Button size="lg" className="px-3" asChild>
           <Link href="/study">
             <Timer data-icon="inline-start" aria-hidden="true" />
-            Start due reviews
-            <span className="ml-1 rounded bg-primary-foreground/15 px-1.5 font-mono text-xs tabular-nums">
-              {dueReviewCount}
-            </span>
+            {dueReviewCount > 0 ? 'Start due reviews' : 'Explore topics'}
+            {dueReviewCount > 0 && (
+              <span className="ml-1 rounded bg-primary-foreground/15 px-1.5 font-mono text-xs tabular-nums">
+                {dueReviewCount}
+              </span>
+            )}
           </Link>
         </Button>
         <Button size="lg" variant="outline" className="px-3" asChild>

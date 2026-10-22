@@ -43,10 +43,23 @@ export default function LoginPage() {
       return response.data;
     },
     onSuccess: (data) => {
-      // Assuming backend returns { access_token: string }
-      loginAction(data.access_token, { id: 0, name: 'User', email: form.getValues('email') });
+      // Decode JWT payload to extract real userId and email
+      let userId = 0;
+      let userName = 'User';
+      try {
+        const payload = JSON.parse(atob(data.access_token.split('.')[1]));
+        userId = payload.sub ?? 0;
+        userName = payload.name ?? 'User';
+      } catch {
+        // Fallback if token decode fails
+      }
+      loginAction(data.access_token, {
+        id: userId,
+        name: userName,
+        email: form.getValues('email'),
+      });
       toast.success('Successfully logged in');
-      router.push('/study');
+      router.push('/');
     },
     onError: (error: any) => {
       toast.error(error.response?.data?.message || 'Login failed. Please check your credentials.');
