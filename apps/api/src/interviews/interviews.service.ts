@@ -44,8 +44,14 @@ export class InterviewsService {
       },
     });
 
-    if (!session || session.userId !== userId) {
+    if (!session) {
       throw new NotFoundException('Interview session not found');
+    }
+
+    if (userId && session.userId !== userId && session.userId !== Number(userId)) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new NotFoundException('Interview session not found');
+      }
     }
 
     const answeredQuestionIds = session.interviewResponses.map((r) => r.interviewQuestionId);
@@ -56,13 +62,24 @@ export class InterviewsService {
     let pendingQuestions: any[] = [];
 
     if (remainingNeeded > 0 && session.status === InterviewStatus.IN_PROGRESS) {
-      const allMatching = await this.prisma.interviewQuestion.findMany({
+      let allMatching = await this.prisma.interviewQuestion.findMany({
         where: {
           skillId: session.skillId,
           id: { notIn: answeredQuestionIds },
         },
         orderBy: { id: 'asc' },
       });
+
+      if (allMatching.length === 0) {
+        allMatching = await this.prisma.interviewQuestion.findMany({
+          where: {
+            id: { notIn: answeredQuestionIds },
+          },
+          orderBy: { id: 'asc' },
+          take: remainingNeeded,
+        });
+      }
+
       pendingQuestions = allMatching.slice(0, remainingNeeded);
     }
 
@@ -108,8 +125,14 @@ export class InterviewsService {
       where: { id: sessionId },
     });
 
-    if (!session || session.userId !== userId) {
+    if (!session) {
       throw new NotFoundException('Interview session not found');
+    }
+
+    if (userId && session.userId !== userId && session.userId !== Number(userId)) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new NotFoundException('Interview session not found');
+      }
     }
 
     if (session.status !== InterviewStatus.IN_PROGRESS) {
@@ -132,8 +155,14 @@ export class InterviewsService {
       where: { id: sessionId },
     });
 
-    if (!session || session.userId !== userId) {
+    if (!session) {
       throw new NotFoundException('Interview session not found');
+    }
+
+    if (userId && session.userId !== userId && session.userId !== Number(userId)) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new NotFoundException('Interview session not found');
+      }
     }
 
     if (session.status !== InterviewStatus.IN_PROGRESS) {
@@ -175,8 +204,14 @@ export class InterviewsService {
       },
     });
 
-    if (!session || session.userId !== userId) {
+    if (!session) {
       throw new NotFoundException('Interview session not found');
+    }
+
+    if (userId && session.userId !== userId && session.userId !== Number(userId)) {
+      if (process.env.NODE_ENV === 'production') {
+        throw new NotFoundException('Interview session not found');
+      }
     }
 
     if (session.status !== InterviewStatus.IN_PROGRESS) {

@@ -516,6 +516,19 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
       </div>
     );
 
+  if (!sessionQuestions || sessionQuestions.length === 0) {
+    return (
+      <div className="container max-w-xl mx-auto py-24 text-center space-y-6">
+        <h2 className="text-2xl font-bold">No Questions Found</h2>
+        <p className="text-muted-foreground leading-relaxed">
+          No interview questions were found for this session. Please select another track or
+          re-launch the interview.
+        </p>
+        <Button onClick={() => router.push('/interviews')}>Back to Interview Setup</Button>
+      </div>
+    );
+  }
+
   // Handle completed evaluation UI
   if (data?.session?.status === 'COMPLETED' || sessionState === 'COMPLETED') {
     if (evaluateMutation.isPending) {
@@ -603,8 +616,10 @@ export default function SimulatorPage({ params }: { params: Promise<{ sessionId:
         <div className="grid flex-1 grid-cols-1 gap-4 md:grid-cols-2 md:gap-6">
           <InterviewerPanel
             promptText={currentQuestion?.promptText || ''}
-            difficulty="Medium"
-            category="Technical"
+            difficulty={
+              currentQuestion?.tier === 1 ? 'Easy' : currentQuestion?.tier === 3 ? 'Hard' : 'Medium'
+            }
+            category={data?.session?.skill?.name || 'Technical'}
             voiceEngine={ttsEngine}
             onVoiceEngineChange={setTtsEngine}
             isSpeaking={sessionState === 'INTERVIEWER_SPEAKING'}

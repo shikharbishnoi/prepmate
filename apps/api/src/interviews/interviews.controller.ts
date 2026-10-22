@@ -20,7 +20,6 @@ import type { ITtsProvider } from './interfaces/tts-provider.interface.js';
 
 @ApiTags('Interviews')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
 @Controller('interviews')
 export class InterviewsController {
   constructor(
@@ -29,12 +28,14 @@ export class InterviewsController {
   ) {}
 
   @Get(':sessionId')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Get an interview session with its responses and pending questions' })
   getSession(@CurrentUser() user: any, @Param('sessionId', ParseIntPipe) sessionId: number) {
     return this.interviewsService.getSession(user.sub, sessionId);
   }
 
   @Post('start')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Start a new mock interview session' })
   @ApiBody({ type: StartSessionDto })
   startSession(@CurrentUser() user: any, @Body() body: StartSessionDto) {
@@ -42,6 +43,7 @@ export class InterviewsController {
   }
 
   @Post(':sessionId/submit-response')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({ summary: 'Submit a transcribed response for an interview question' })
   @ApiBody({ type: SubmitResponseDto })
   submitResponse(
@@ -53,6 +55,7 @@ export class InterviewsController {
   }
 
   @Post(':sessionId/complete')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary: 'Complete an in-progress interview session and calculate the final score',
   })
@@ -61,6 +64,7 @@ export class InterviewsController {
   }
 
   @Post(':sessionId/evaluate-and-complete')
+  @UseGuards(JwtAuthGuard)
   @ApiOperation({
     summary:
       'AI Evaluator (Simulator Mode): evaluate all transcripts with Gemini and complete the session',

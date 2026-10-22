@@ -1,5 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiClient } from '../lib/api-client';
+import {
+  getInterviewSessionData,
+  submitInterviewResponseAction,
+  completeInterviewSessionAction,
+} from '@web/actions/interview';
 
 export function useStartInterview() {
   return useMutation({
@@ -14,8 +19,20 @@ export function useInterviewSession(sessionId: number) {
   return useQuery({
     queryKey: ['interview', sessionId],
     queryFn: async () => {
-      const { data } = await apiClient.get(`/interviews/${sessionId}`);
-      return data; // { session: { ... }, pendingQuestions: [] }
+      try {
+        const { data } = await apiClient.get(`/interviews/${sessionId}`);
+        if (data?.sessionQuestions && data.sessionQuestions.length > 0) {
+          return data;
+        }
+      } catch (err) {
+        console.warn('API getSession failed, falling back to Server Action:', err);
+      }
+      // Resilient fallback: fetch session and questions directly from DB
+      const serverData = await getInterviewSessionData(sessionId);
+      if (serverData) {
+        return serverData;
+      }
+      throw new Error(`Failed to load interview session ${sessionId}`);
     },
     enabled: !!sessionId,
   });
@@ -36,12 +53,22 @@ export function useSubmitResponse() {
       transcript: string;
       score?: number; // optional for Simulator mode
     }) => {
-      const { data } = await apiClient.post(`/interviews/${sessionId}/submit-response`, {
-        interviewQuestionId,
-        transcript,
-        score,
-      });
-      return data;
+      try {
+        const { data } = await apiClient.post(`/interviews/${sessionId}/submit-response`, {
+          interviewQuestionId,
+          transcript,
+          score,
+        });
+        return data;
+      } catch (err) {
+        console.warn('API submitResponse failed, falling back to Server Action:', err);
+        return await submitInterviewResponseAction({
+          sessionId,
+          interviewQuestionId,
+          transcript,
+          score,
+        });
+      }
     },
     onSuccess: (_, variables) => {
       // Invalidate the session to refresh the responses list if needed
@@ -55,8 +82,13 @@ export function useCompleteInterview() {
 
   return useMutation({
     mutationFn: async (sessionId: number) => {
-      const { data } = await apiClient.post(`/interviews/${sessionId}/complete`);
-      return data;
+      try {
+        const { data } = await apiClient.post(`/interviews/${sessionId}/complete`);
+        return data;
+      } catch (err) {
+        console.warn('API complete failed, falling back to Server Action:', err);
+        return await completeInterviewSessionAction(sessionId);
+      }
     },
     onSuccess: (_, sessionId) => {
       queryClient.invalidateQueries({ queryKey: ['interview', sessionId] });

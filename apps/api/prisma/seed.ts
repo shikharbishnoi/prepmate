@@ -82,6 +82,51 @@ async function main() {
       name: 'Application Security',
       slug: 'application-security',
       icon: 'shield',
+      level: 'Intermediate',
+    },
+  });
+
+  const dataSkill = await prisma.skill.create({
+    data: {
+      name: 'Data Engineering',
+      slug: 'data-engineering',
+      icon: 'database',
+      level: 'Intermediate',
+    },
+  });
+
+  const tsNextSkill = await prisma.skill.create({
+    data: {
+      name: 'TypeScript & Next.js',
+      slug: 'typescript-nextjs',
+      icon: 'code',
+      level: 'Advanced',
+    },
+  });
+
+  const postgresSkill = await prisma.skill.create({
+    data: {
+      name: 'PostgreSQL & Databases',
+      slug: 'postgresql-databases',
+      icon: 'database',
+      level: 'Intermediate',
+    },
+  });
+
+  const jsSkill = await prisma.skill.create({
+    data: {
+      name: 'JavaScript Internals',
+      slug: 'javascript-internals',
+      icon: 'braces',
+      level: 'Advanced',
+    },
+  });
+
+  const osSkill = await prisma.skill.create({
+    data: {
+      name: 'Operating Systems',
+      slug: 'operating-systems',
+      icon: 'cpu',
       level: 'Beginner',
     },
   });
@@ -722,6 +767,404 @@ SQL Injection allows attackers to tamper with backend database queries by inject
             'Authorization: permissions after identity is confirmed',
             'RBAC: roles assigned to users, permissions assigned to roles',
             'Row-level security for tenant isolation in DB',
+          ],
+        }),
+      },
+    ],
+  });
+
+  // Frontend Architecture — 1 more to reach 5
+  await prisma.interviewQuestion.create({
+    data: {
+      skillId: frontendSkill.id,
+      tier: 3,
+      promptText:
+        'Explain the difference between React Server Components (RSC) and traditional SSR. How do data hydration and bundle streaming work in RSC?',
+      expectedRubric: JSON.stringify({
+        keyPoints: [
+          'RSCs execute solely on server, zero bundle sent to client',
+          'SSR renders initial HTML then hydrates full bundle on client',
+          'RSC streams JSON-like flight response alongside HTML chunks',
+          'Client components maintain state while server components remain stateless on client',
+        ],
+      }),
+    },
+  });
+
+  // Data Engineering — 5 questions
+  await prisma.interviewQuestion.createMany({
+    data: [
+      {
+        skillId: dataSkill.id,
+        tier: 1,
+        promptText:
+          'Explain the difference between OLTP and OLAP workloads. Why are columnar databases better suited for analytical queries?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'OLTP: High concurrency, small atomic transactions, row-oriented',
+            'OLAP: Complex analytical aggregations across millions of rows',
+            'Columnar formats read only required columns, minimizing disk I/O',
+            'High compression ratios in columnar storage due to similar data types',
+          ],
+        }),
+      },
+      {
+        skillId: dataSkill.id,
+        tier: 2,
+        promptText:
+          'Describe the architectural differences between ETL and ELT. What benefits does modern ELT provide with cloud data warehouses?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'ETL transforms data before loading; ELT loads raw data first',
+            'ELT leverages cloud compute (Snowflake, BigQuery) for transformations',
+            'Preserves raw immutable history for audit and re-computation',
+            'Tooling: dbt for SQL transformations, Airflow for orchestration',
+          ],
+        }),
+      },
+      {
+        skillId: dataSkill.id,
+        tier: 2,
+        promptText:
+          'How does Apache Kafka ensure message ordering within a partition, and how do consumer groups achieve horizontally scalable processing?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Messages with same partition key route to the same partition',
+            'Strict ordering is guaranteed within a single partition via sequential offsets',
+            'Each consumer in a group reads from a unique set of partitions',
+            'Scaling partition count increases consumer group parallelism',
+          ],
+        }),
+      },
+      {
+        skillId: dataSkill.id,
+        tier: 3,
+        promptText:
+          'Design an idempotent streaming pipeline that processes financial transactions with exactly-once processing guarantees.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Idempotency keys generated at producer level',
+            'Deduplication window in streaming framework (Flink / Spark Streaming)',
+            'Two-phase commit or transactional outbox for database sink',
+            'Kafka transactional producer/consumer API (read-process-write atomic commit)',
+          ],
+        }),
+      },
+      {
+        skillId: dataSkill.id,
+        tier: 1,
+        promptText:
+          'What is database sharding versus partitioning? Explain range-based versus hash-based sharding.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Partitioning splits tables on single instance; sharding splits across physical nodes',
+            'Range sharding: partition by ordered key, can create hot spots',
+            'Hash sharding: uniform distribution via hash function, prevents hot spots',
+            'Re-sharding and cross-shard queries create distributed coordination overhead',
+          ],
+        }),
+      },
+    ],
+  });
+
+  // TypeScript & Next.js — 5 questions
+  await prisma.interviewQuestion.createMany({
+    data: [
+      {
+        skillId: tsNextSkill.id,
+        tier: 1,
+        promptText:
+          'What is type narrowing in TypeScript? Give examples of using discriminated unions and custom type guards.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Narrowing refines broad types into specific subtypes within conditional branches',
+            'Discriminated unions use literal tag property for exhaustive checking',
+            'Custom type guard uses type predicate syntax val is Type',
+            'In operator, typeof, and instanceof as built-in narrowing mechanisms',
+          ],
+        }),
+      },
+      {
+        skillId: tsNextSkill.id,
+        tier: 2,
+        promptText:
+          'Explain conditional types, the infer keyword, and mapped types in TypeScript with a practical utility type example.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Conditional types syntax: T extends U ? X : Y',
+            'infer allows extracting type variables within conditional checks',
+            'Mapped types iterate over union of keys with [K in keyof T]',
+            'Key remapping with as clause and template literal types',
+          ],
+        }),
+      },
+      {
+        skillId: tsNextSkill.id,
+        tier: 2,
+        promptText:
+          'How does Next.js App Router handle static generation (SSG) versus dynamic rendering? Explain generateStaticParams and revalidation.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Static pages generated at build time; dynamic rendered on request',
+            'generateStaticParams pre-renders dynamic route segments at build',
+            'Incremental Static Regeneration (ISR) with revalidate option',
+            'Dynamic functions (cookies, headers, searchParams) opt page into dynamic rendering',
+          ],
+        }),
+      },
+      {
+        skillId: tsNextSkill.id,
+        tier: 3,
+        promptText:
+          'What are Next.js Server Actions? How do they handle mutations, security (CSRF), and client cache revalidation with revalidatePath?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Server Actions are async functions running on server, callable from client',
+            'Next.js sends POST with action ID, validating Host/Origin headers for CSRF',
+            'revalidatePath and revalidateTag purge Data Cache and Router Cache',
+            'useActionState and useOptimistic for instant UI feedback without waiting for server response',
+          ],
+        }),
+      },
+      {
+        skillId: tsNextSkill.id,
+        tier: 3,
+        promptText:
+          'How do you design and implement a strictly-typed polymorphic component in React with TypeScript (e.g. Button as="a" or as="button")?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'ComponentPropWithRef utility to extract props of target element',
+            'Generic C extends React.ElementType parameter',
+            'Omit overlapping prop names from target component',
+            'Forwarding refs correctly with forwardRef and generic assertion',
+          ],
+        }),
+      },
+    ],
+  });
+
+  // PostgreSQL & Databases — 5 questions
+  await prisma.interviewQuestion.createMany({
+    data: [
+      {
+        skillId: postgresSkill.id,
+        tier: 1,
+        promptText:
+          'Explain ACID properties with a concrete relational database transaction scenario (e.g. bank transfer).',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Atomicity: All-or-nothing execution; transfer fails if either step fails',
+            'Consistency: Constraints, foreign keys, and invariants remain valid',
+            'Isolation: Concurrent transactions do not see dirty uncommitted state',
+            'Durability: Committed writes survive system crashes via WAL (Write-Ahead Log)',
+          ],
+        }),
+      },
+      {
+        skillId: postgresSkill.id,
+        tier: 2,
+        promptText:
+          'How does Multi-Version Concurrency Control (MVCC) in PostgreSQL avoid read-write locks? Explain dead tuples and VACUUM.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Readers never block writers; writers never block readers',
+            'Updates write new row versions (xmin/xmax transaction IDs) rather than in-place overwrite',
+            'Old versions become dead tuples after transactions complete',
+            'VACUUM cleans up dead tuples and freezes old transaction IDs to prevent wraparound',
+          ],
+        }),
+      },
+      {
+        skillId: postgresSkill.id,
+        tier: 2,
+        promptText:
+          'How do composite indexes work in PostgreSQL? Why does column order matter (leftmost prefix rule)?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'B-Tree composite indexes order entries by first column, then second, etc.',
+            'Index can satisfy queries filtering on (A) or (A, B), but not (B) alone',
+            'Columns with equality filters should precede range filter columns',
+            'Index-only scans possible when all selected columns are in composite index',
+          ],
+        }),
+      },
+      {
+        skillId: postgresSkill.id,
+        tier: 3,
+        promptText:
+          'Compare SQL isolation levels: Read Committed, Repeatable Read, and Serializable. What is write skew anomaly and how is it resolved?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Read Committed: Sees snapshots as of statement execution; non-repeatable reads possible',
+            'Repeatable Read: Sees snapshot as of transaction start; phantom reads prevented in Postgres',
+            'Write skew occurs when two concurrent transactions read overlapping state and write non-overlapping state that violates a cross-row constraint',
+            'Serializable uses SSI (Serializable Snapshot Isolation) to detect rw-antidependencies and abort conflicting transactions',
+          ],
+        }),
+      },
+      {
+        skillId: postgresSkill.id,
+        tier: 3,
+        promptText:
+          'How would you diagnose and optimize a slow query using EXPLAIN (ANALYZE, BUFFERS)? Explain Seq Scan vs Index Scan vs Bitmap Index Scan.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'EXPLAIN ANALYZE runs query, showing actual time, loops, and buffer hit/read counts',
+            'Seq Scan reads every page sequentially; expensive on large tables without selective filters',
+            'Index Scan traverses B-Tree then looks up heap page for each tuple',
+            'Bitmap Index Scan creates memory bitmap of matching pages, then reads heap in physical disk order',
+          ],
+        }),
+      },
+    ],
+  });
+
+  // JavaScript Internals — 5 questions
+  await prisma.interviewQuestion.createMany({
+    data: [
+      {
+        skillId: jsSkill.id,
+        tier: 1,
+        promptText:
+          'Explain the JavaScript Event Loop. What is the execution order of synchronous code, microtasks, and macrotasks?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Call stack executes synchronous code to completion',
+            'Microtask queue (Promises, queueMicrotask, MutationObserver) drains completely before next task',
+            'Macrotask queue (setTimeout, setInterval, setImmediate, I/O) executes one task per loop turn',
+            'Render steps occur between macrotasks when display refresh is needed',
+          ],
+        }),
+      },
+      {
+        skillId: jsSkill.id,
+        tier: 2,
+        promptText:
+          'What is a closure in JavaScript? Explain how lexical scope is preserved in memory and discuss scenarios where closures cause memory leaks.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Closure is a function bundled with references to its surrounding lexical environment',
+            'Scope chain is preserved via [[Environment]] internal slot on functions',
+            'Outer variables referenced by inner functions are retained on the heap',
+            'Memory leaks occur when closures unintentionally hold references to large DOM trees or event listeners that are never unbound',
+          ],
+        }),
+      },
+      {
+        skillId: jsSkill.id,
+        tier: 2,
+        promptText:
+          'Explain prototypal inheritance and prototype chaining. How does Object.create differ from ES6 class extends?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Every object has an internal [[Prototype]] reference accessible via __proto__ or Object.getPrototypeOf',
+            'Property lookup walks up the prototype chain until found or null is reached',
+            'Object.create(proto) creates a clean object directly inheriting from proto without constructor call',
+            'ES6 class is syntactic sugar over prototype chains with constructor binding and super calls',
+          ],
+        }),
+      },
+      {
+        skillId: jsSkill.id,
+        tier: 3,
+        promptText:
+          'How does Google V8 optimize JavaScript execution using Hidden Classes (Shapes), Inline Caching, and TurboFan?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Ignition bytecode interpreter starts execution quickly',
+            'Hidden classes (Shapes/Maps) assign fixed property offsets to dynamically typed objects',
+            'Inline Caches (ICs) memorize property lookup offsets for repeated calls (monomorphic vs polymorphic)',
+            'TurboFan optimizes hot functions based on IC type feedback; deoptimizes if assumptions fail',
+          ],
+        }),
+      },
+      {
+        skillId: jsSkill.id,
+        tier: 1,
+        promptText:
+          'Explain type coercion in JavaScript, difference between loose (==) and strict (===) equality, and why NaN !== NaN.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            '== uses Abstract Equality Algorithm, coercing operands to common primitive type',
+            '=== checks both value and type without type coercion',
+            'IEEE 754 floating point standard specifies NaN is not equal to any value, including itself',
+            'Number.isNaN(val) versus isNaN(val) — Number.isNaN avoids type coercion before checking',
+          ],
+        }),
+      },
+    ],
+  });
+
+  // Operating Systems — 5 questions
+  await prisma.interviewQuestion.createMany({
+    data: [
+      {
+        skillId: osSkill.id,
+        tier: 1,
+        promptText:
+          'What is the difference between a process and a thread? Explain virtual memory address spaces and IPC.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Process has isolated address space, file descriptors, and OS resources',
+            'Threads within same process share address space, heap, and code segment, but have private stacks',
+            'Inter-Process Communication (IPC) needed between processes (pipes, sockets, shared memory)',
+            'Thread creation and context switching is lighter than process context switching',
+          ],
+        }),
+      },
+      {
+        skillId: osSkill.id,
+        tier: 2,
+        promptText:
+          'What is a race condition? Explain the differences between a mutex, a semaphore, and a spinlock.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Race condition: Concurrent access to shared state where output depends on execution interleaving',
+            'Mutex: Binary mutual exclusion lock with ownership (only locking thread can release)',
+            'Semaphore: Counter-based signaling mechanism for managing N shared resources',
+            'Spinlock: Busy-waiting loop checking lock flag; efficient only for very brief critical sections on multi-core',
+          ],
+        }),
+      },
+      {
+        skillId: osSkill.id,
+        tier: 2,
+        promptText:
+          'What is a deadlock? List the four Coffman conditions required for a deadlock to occur and how to prevent them.',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Deadlock: Set of threads blocked waiting for resources held by each other in circular dependency',
+            '4 Coffman conditions: Mutual Exclusion, Hold and Wait, No Preemption, Circular Wait',
+            'Breaking Circular Wait: Global resource ordering (acquire locks in strict alphabetical/hierarchical order)',
+            "Deadlock detection algorithms (e.g. Banker's algorithm, resource allocation graphs)",
+          ],
+        }),
+      },
+      {
+        skillId: osSkill.id,
+        tier: 3,
+        promptText:
+          'Explain what happens during a CPU context switch. What are the direct and indirect hardware costs?',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'OS saves CPU registers, program counter, and stack pointer to PCB/TCB',
+            'OS switches memory map (CR3 register in x86), invalidating TLB (Translation Lookaside Buffer)',
+            'Direct cost: CPU instruction cycles to save/restore registers and run scheduler',
+            'Indirect cost: L1/L2 CPU cache pollution and cache misses as new thread warms its working set',
+          ],
+        }),
+      },
+      {
+        skillId: osSkill.id,
+        tier: 1,
+        promptText:
+          'What is a system call (syscall)? Describe how the CPU switches between user mode (Ring 3) and kernel mode (Ring 0).',
+        expectedRubric: JSON.stringify({
+          keyPoints: [
+            'Syscall is the programmatic interface for applications to request privileged OS kernel services',
+            'CPU execution modes: Ring 3 (user, unprivileged) vs Ring 0 (kernel, supervisor)',
+            'Software interrupt or SYSCALL instruction triggers hardware privilege level elevation',
+            'Kernel validates arguments and dispatches to system call table before returning with SYSRET',
           ],
         }),
       },
