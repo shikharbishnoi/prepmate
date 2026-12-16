@@ -21,7 +21,9 @@
     "test:cov": "vitest run --coverage",
     "test:debug": "vitest --inspect-brk --no-file-parallelism",
     "test:e2e": "vitest run --config ./vitest.config.e2e.ts",
-    "seed": "tsx prisma/seed.ts"
+    "seed": "tsx prisma/seed.ts",
+    "seed:permissions": "tsx prisma/seed-permissions.ts",
+    "admin:grant": "tsx src/scripts/admin-grant.ts"
   },
   "prisma": {
     "seed": "tsx prisma/seed.ts"

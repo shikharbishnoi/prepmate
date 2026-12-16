@@ -13,7 +13,9 @@
     "lint": "turbo run lint",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "prepare": "husky"
+    "prepare": "husky",
+    "seed:permissions": "npm --workspace=api run seed:permissions",
+    "admin:grant": "npm --workspace=api run admin:grant --"
   },
   "devDependencies": {
     "husky": "^9",

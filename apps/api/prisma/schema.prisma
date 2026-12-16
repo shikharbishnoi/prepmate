@@ -34,6 +34,8 @@ model User {
   email               String    @unique
   name                String
   passwordHash        String
+  permissionsVersion  Int       @default(1)
+  emailVerifiedAt     DateTime?
   currentStreak       Int       @default(0)
   longestStreak       Int       @default(0)
   lastActiveAt        DateTime?
@@ -46,6 +48,53 @@ model User {
   reviewStates      ReviewState[]
   quizSubmissions   QuizSubmission[]
   interviewSessions InterviewSession[]
+  roles             UserRole[]
+}
+
+model Role {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  name        String
+  description String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model Permission {
+  id          Int      @id @default(autoincrement())
+  slug        String   @unique
+  description String?
+  createdAt   DateTime @default(now())
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       Int
+  permissionId Int
+  assignedAt   DateTime @default(now())
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model UserRole {
+  userId     Int
+  roleId     Int
+  assignedAt DateTime @default(now())
+  assignedBy Int?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role Role @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@id([userId, roleId])
+  @@index([roleId])
 }
 
 model Skill {

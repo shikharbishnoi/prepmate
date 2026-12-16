@@ -52,6 +52,8 @@ describe('AuthService', () => {
         email: 'test@example.com',
         name: 'Test',
         passwordHash: 'hashed-password',
+        permissionsVersion: 1,
+        emailVerifiedAt: null,
         currentStreak: 0,
         longestStreak: 0,
         lastActiveAt: null,
